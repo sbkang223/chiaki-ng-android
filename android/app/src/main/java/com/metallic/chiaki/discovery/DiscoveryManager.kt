@@ -33,6 +33,10 @@ class DiscoveryManager
 	}
 
 	private var discoveryService: DiscoveryService? = null
+	private val serviceLock = Any()
+	private val wakeupExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+		Thread(r, "chiaki-wakeup").also { it.isDaemon = true }
+	}
 
 	private val _discoveryActive = MutableStateFlow(false)
 	val discoveryActive: StateFlow<Boolean> get() = _discoveryActive.asStateFlow()
@@ -72,7 +76,13 @@ class DiscoveryManager
 			Log.e("DiscoveryManager", "Failed to convert registKey to int", e)
 			return
 		}
-		DiscoveryService.wakeup(discoveryService, host, credential, ps5)
+		// Resolves the host and sends a packet: keep that off the main thread. The service must not be
+		// freed while the native call uses it, so both happen under the same lock.
+		wakeupExecutor.execute {
+			synchronized(serviceLock) {
+				DiscoveryService.wakeup(discoveryService, host, credential, ps5)
+			}
+		}
 	}
 
 	private fun updateService()
@@ -82,9 +92,10 @@ class DiscoveryManager
 			_discoveredHosts.value = listOf()
 			try
 			{
-				discoveryService = DiscoveryService(DiscoveryServiceOptions(
+				val service = DiscoveryService(DiscoveryServiceOptions(
 					HOSTS_MAX, DROP_PINGS, PING_MS, InetSocketAddress("255.255.255.255", PORT)
 				)) { hosts -> _discoveredHosts.value = hosts }
+				synchronized(serviceLock) { discoveryService = service }
 			}
 			catch(e: CreateError)
 			{
@@ -93,9 +104,11 @@ class DiscoveryManager
 		}
 		else if((!active || paused) && discoveryService != null)
 		{
-			val service = discoveryService ?: return
-			service.dispose()
-			discoveryService = null
+			synchronized(serviceLock) {
+				val service = discoveryService ?: return
+				service.dispose()
+				discoveryService = null
+			}
 			if(!active)
 				_discoveredHosts.value = listOf()
 		}

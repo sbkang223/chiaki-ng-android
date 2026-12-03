@@ -1166,16 +1166,12 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_goto_bed(ChiakiSession *session)
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_toggle_microphone(ChiakiSession *session, bool muted)
 {
-	ChiakiErrorCode err;
-	err = ctrl_message_toggle_microphone(&session->ctrl, muted);
-	return err;
+	return chiaki_ctrl_toggle_microphone(&session->ctrl, muted);
 }
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_connect_microphone(ChiakiSession *session)
 {
-	ChiakiErrorCode err;
-	err = ctrl_message_connect_microphone(&session->ctrl);
-	return err;
+	return chiaki_ctrl_connect_microphone(&session->ctrl);
 }
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_keyboard_set_text(ChiakiSession *session, const char *text)
@@ -1195,7 +1191,5 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_keyboard_accept(ChiakiSession *sess
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_session_go_home(ChiakiSession *session)
 {
-	ChiakiErrorCode err;
-	err = ctrl_message_go_home(&session->ctrl);
-	return err;
+	return chiaki_ctrl_go_home(&session->ctrl);
 }

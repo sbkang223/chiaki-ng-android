@@ -707,7 +707,6 @@ typedef struct android_discovery_service_t
 {
 	ChiakiDiscoveryService service;
 	jobject java_service;
-	jclass java_service_class;
 	jmethodID java_service_hosts_updated_meth;
 
 	jclass host_class;
@@ -838,12 +837,16 @@ JNIEXPORT void JNICALL JNI_FCN(discoveryServiceCreate)(JNIEnv *env, jobject obj,
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		CHIAKI_LOGE(&global_log, "Failed to get sockaddr from InetSocketAddress");
+		free(service); // nothing else was created yet; don't return a pointer together with an error
+		service = NULL;
 		goto beach;
 	}
 
 	service->java_service = E->NewGlobalRef(env, java_service);
-	service->java_service_class = E->GetObjectClass(env, service->java_service);
-	service->java_service_hosts_updated_meth = E->GetMethodID(env, service->java_service_class, "hostsUpdated", "([L"BASE_PACKAGE"/DiscoveryHost;)V");
+	// a local reference is only valid during this call, so it must not be kept in the struct
+	jclass java_service_class = E->GetObjectClass(env, service->java_service);
+	service->java_service_hosts_updated_meth = E->GetMethodID(env, java_service_class, "hostsUpdated", "([L"BASE_PACKAGE"/DiscoveryHost;)V");
+	E->DeleteLocalRef(env, java_service_class);
 
 	service->host_class = E->NewGlobalRef(env, E->FindClass(env, BASE_PACKAGE"/DiscoveryHost"));
 	service->host_ctor = E->GetMethodID(env, service->host_class, "<init>", "("

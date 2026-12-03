@@ -280,6 +280,26 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_ctrl_goto_bed(ChiakiCtrl *ctrl)
 	return chiaki_ctrl_send_message(ctrl, CTRL_MESSAGE_TYPE_GOTO_BED, NULL, 0);
 }
 
+CHIAKI_EXPORT ChiakiErrorCode chiaki_ctrl_go_home(ChiakiCtrl *ctrl)
+{
+	uint8_t home[0x10] = {0x00, 0xff};
+	return chiaki_ctrl_send_message(ctrl, CTRL_MESSAGE_TYPE_GO_HOME, home, sizeof(home));
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_ctrl_connect_microphone(ChiakiCtrl *ctrl)
+{
+	uint8_t connect[2] = {0x00, 0x00};
+	return chiaki_ctrl_send_message(ctrl, CTRL_MESSAGE_TYPE_MIC_CONNECT, connect, sizeof(connect));
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_ctrl_toggle_microphone(ChiakiCtrl *ctrl, bool muted)
+{
+	uint8_t toggle[0x4] = {0, 1, 1, 89};
+	if(muted)
+		toggle[2] = 0;
+	return chiaki_ctrl_send_message(ctrl, CTRL_MESSAGE_TYPE_MIC_TOGGLE, toggle, sizeof(toggle));
+}
+
 CHIAKI_EXPORT ChiakiErrorCode chiaki_ctrl_keyboard_set_text(ChiakiCtrl *ctrl, const char *text)
 {
 	const uint32_t length = strlen(text);

@@ -2,6 +2,7 @@
 
 package com.metallic.chiaki.regist
 
+import com.metallic.chiaki.psn.PsnAccount
 import com.metallic.chiaki.common.ext.applySystemBarsPadding
 import android.content.Intent
 import android.os.Bundle
@@ -78,6 +79,11 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 				RegistViewModel.ConsoleVersion.PS4_LT_7 -> R.string.hint_regist_psn_online_id
 				else -> R.string.hint_regist_psn_account_id
 			})
+			// The PSN login already knows the account id: don't make the user look it up
+			if(it != RegistViewModel.ConsoleVersion.PS4_LT_7 && binding.psnIdEditText.text.isNullOrBlank())
+				PsnAccount.get(this).psnAccountId?.let { id ->
+					binding.psnIdEditText.setText(Base64.encodeToString(id, Base64.NO_WRAP))
+				}
 			binding.pinHelpBeforeTextView.setText(if(it.isPS5) R.string.regist_pin_instructions_ps5_before else R.string.regist_pin_instructions_ps4_before)
 			binding.pinHelpNavigationTextView.setText(if(it.isPS5) R.string.regist_pin_instructions_ps5_navigation else R.string.regist_pin_instructions_ps4_navigation)
 		})
