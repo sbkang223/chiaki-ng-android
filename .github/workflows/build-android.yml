@@ -1,0 +1,141 @@
+name: Build chiaki-ng Android
+
+# Builds the signed release APK/AAB of the Android app (android/).
+#
+#  - manually (Actions tab -> Run workflow): builds and uploads the files as workflow artifacts only
+#  - on a tag "android-v*" (e.g. android-v1.11.0): additionally publishes a GitHub release with the files
+#
+# Signing needs these repository secrets:
+#   ANDROID_KEYSTORE_BASE64    keystore file, base64 encoded (base64 -w0 release.jks)
+#   ANDROID_KEYSTORE_PASSWORD  keystore password
+#   ANDROID_KEY_ALIAS          key alias
+#   ANDROID_KEY_PASSWORD       key password
+
+on:
+  push:
+    tags: [ 'android-v*' ]
+  workflow_dispatch:
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: 28.2.13676358
+  CMAKE_VERSION: 3.22.1
+
+jobs:
+  build-android:
+    name: Build Android release
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # creating the release needs write access, building does not
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret ANDROID_${name} is not set"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "build-tools;35.0.0" \
+            "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}"
+
+      # The native build generates protobuf code with nanopb, which needs `protoc` and a python that has
+      # the protobuf module. The pip packages provide both without depending on the runner image.
+      - name: Install protoc and python protobuf
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet protobuf grpcio-tools
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\nexec "%s/venv/bin/python" -m grpc_tools.protoc "$@"\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/protoc"
+          chmod +x "$RUNNER_TEMP/bin/protoc"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # build.gradle enables signing when android/local.properties has these entries
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "chiakiKeystore=$RUNNER_TEMP/release.jks"
+            echo "chiakiKeystorePW=$KEYSTORE_PASSWORD"
+            echo "chiakiKeyAlias=$KEY_ALIAS"
+            echo "chiakiKeyPW=$KEY_PASSWORD"
+          } > android/local.properties
+
+      - name: Build release APK and AAB
+        working-directory: android
+        run: ./gradlew assembleRelease bundleRelease --console=plain --no-daemon
+
+      - name: Collect and verify
+        id: collect
+        run: |
+          set -e
+          name="chiaki-ng-android-${GITHUB_REF_NAME//\//-}"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            name="chiaki-ng-android-${GITHUB_SHA::8}"
+          fi
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/$name.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "dist/$name.aab"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --verbose --print-certs "dist/$name.apk" | grep -E "Verifies|v2 scheme|v3 scheme|certificate SHA-256"
+          ls -la dist
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Remove signing key
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/release.jks" android/local.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.collect.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          name: chiaki-ng Android ${{ github.ref_name }}
+          # a tag like android-v1.11.0-rc1 is published as a pre-release
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
