@@ -18,6 +18,7 @@ import com.metallic.chiaki.common.ext.viewModelFactory
 import com.metallic.chiaki.common.getDatabase
 import com.metallic.chiaki.common.importSettingsFromUri
 import com.metallic.chiaki.psn.PsnAccount
+import com.metallic.chiaki.common.HdrSupport
 import com.metallic.chiaki.psn.PsnLoginActivity
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -51,6 +52,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.fpsKey -> preferences.fps.value
 		preferences.bitrateKey -> preferences.bitrate?.toString() ?: ""
 		preferences.codecKey -> preferences.codec.value
+		preferences.backgroundGraceKey -> preferences.backgroundGraceSeconds.toString()
+		preferences.streamTimeoutKey -> preferences.streamTimeoutSeconds.toString()
 		else -> defValue
 	}
 
@@ -74,6 +77,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 				val codec = Preferences.Codec.values().firstOrNull { it.value == value } ?: return
 				preferences.codec = codec
 			}
+			preferences.backgroundGraceKey -> preferences.backgroundGraceSeconds = value?.toIntOrNull() ?: return
+			preferences.streamTimeoutKey -> preferences.streamTimeoutSeconds = value?.toIntOrNull() ?: return
 		}
 	}
 }
@@ -125,9 +130,21 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		})
 
 		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_codec_key))?.let {
-			it.entryValues = Preferences.codecAll.map { codec -> codec.value }.toTypedArray()
-			it.entries = Preferences.codecAll.map { codec -> getString(codec.title) }.toTypedArray()
+			// HDR is only offered if the display can show it
+			val codecs = Preferences.codecAll.filter { codec -> codec != Preferences.Codec.CODEC_H265_HDR || HdrSupport.isDisplayHdrCapable(context) }
+			it.entryValues = codecs.map { codec -> codec.value }.toTypedArray()
+			it.entries = codecs.map { codec -> getString(codec.title) }.toTypedArray()
 		}
+
+		fun secondsList(key: Int, values: List<Int>, allowNever: Boolean)
+		{
+			preferenceScreen.findPreference<ListPreference>(getString(key))?.let {
+				it.entryValues = values.map { v -> v.toString() }.toTypedArray()
+				it.entries = values.map { v -> if(v == 0 && allowNever) getString(R.string.preferences_seconds_never) else getString(R.string.preferences_seconds_format, v) }.toTypedArray()
+			}
+		}
+		secondsList(R.string.preferences_background_grace_key, listOf(0, 10, 30, 60, 120), false)
+		secondsList(R.string.preferences_stream_timeout_key, listOf(3, 5, 10, 20, 0), true)
 
 		val registeredHostsPreference = preferenceScreen.findPreference<Preference>("registered_hosts")
 		viewModel.registeredHostsCount.observe(this, Observer {

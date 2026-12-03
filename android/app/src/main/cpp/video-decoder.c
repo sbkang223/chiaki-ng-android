@@ -103,6 +103,14 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 	AMediaFormat_setString(format, AMEDIAFORMAT_KEY_MIME, mime);
 	AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_WIDTH, decoder->target_width);
 	AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_HEIGHT, decoder->target_height);
+	if(chiaki_codec_is_hdr(decoder->target_codec))
+	{
+		// HDR10: BT.2020 primaries, PQ transfer, limited range
+		AMediaFormat_setInt32(format, "color-standard", 6); // COLOR_STANDARD_BT2020
+		AMediaFormat_setInt32(format, "color-transfer", 6); // COLOR_TRANSFER_ST2084
+		AMediaFormat_setInt32(format, "color-range", 2); // COLOR_RANGE_LIMITED
+		AMediaFormat_setInt32(format, "profile", 2); // HEVCProfileMain10
+	}
 	// Latency hints. Keys are plain strings so they work below the API level that introduced the constants;
 	// codecs that don't know them ignore them.
 	AMediaFormat_setInt32(format, "low-latency", 1);

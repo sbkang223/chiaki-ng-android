@@ -2,6 +2,7 @@
 
 package com.metallic.chiaki.psn
 
+import com.metallic.chiaki.common.ext.applySystemBarsPadding
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.os.Bundle
@@ -50,6 +51,7 @@ class PsnLoginActivity: AppCompatActivity()
 			}
 		}
 		setContentView(webView)
+		webView.applySystemBarsPadding()
 
 		val duid = PsnNative.generateDuid()
 		if(duid == null)

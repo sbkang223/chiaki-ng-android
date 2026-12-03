@@ -2,6 +2,7 @@
 
 package com.metallic.chiaki.main
 
+import com.metallic.chiaki.common.ext.applySystemBarsPadding
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
@@ -40,6 +41,7 @@ class MainActivity : AppCompatActivity()
 		super.onCreate(savedInstanceState)
 		binding = ActivityMainBinding.inflate(layoutInflater)
 		setContentView(binding.root)
+		binding.root.applySystemBarsPadding()
 
 		title = ""
 		setSupportActionBar(binding.toolbar)
@@ -184,7 +186,8 @@ class MainActivity : AppCompatActivity()
 		{
 			fun connect() {
 				val connectInfo = ConnectInfo(host.isPS5, host.host, registeredHost.rpRegistKey, registeredHost.rpKey, Preferences(this).videoProfile,
-					(host as? PsnDisplayHost)?.let { PsnConnectInfo(it.duid) })
+					(host as? PsnDisplayHost)?.let { PsnConnectInfo(it.duid) },
+					Preferences(this).streamTimeoutSeconds * 1000)
 				Intent(this, StreamActivity::class.java).let {
 					it.putExtra(StreamActivity.EXTRA_CONNECT_INFO, connectInfo)
 					startActivity(it)

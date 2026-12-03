@@ -2,6 +2,7 @@
 
 package com.metallic.chiaki.regist
 
+import com.metallic.chiaki.common.ext.applySystemBarsPadding
 import android.content.Intent
 import android.os.Bundle
 import android.util.Base64
@@ -42,6 +43,7 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 		super.onCreate(savedInstanceState)
 		binding = ActivityRegistBinding.inflate(layoutInflater)
 		setContentView(binding.root)
+		binding.root.applySystemBarsPadding()
 		handleReveal()
 
 		viewModel = ViewModelProvider(this).get(RegistViewModel::class.java)

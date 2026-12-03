@@ -71,7 +71,9 @@ data class ConnectInfo(
 	val morning: ByteArray,
 	val videoProfile: ConnectVideoProfile,
 	/** Set to connect through PSN (over the internet) instead of directly to [host] */
-	val psn: PsnConnectInfo? = null
+	val psn: PsnConnectInfo? = null,
+	/** Consider the connection lost when nothing is received for this long (ms), 0 to never */
+	val streamTimeoutMs: Int = 5000
 ): Parcelable
 
 @Parcelize

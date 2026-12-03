@@ -25,7 +25,7 @@ object StreamStateConnected: StreamState()
 data class StreamStateCreateError(val error: CreateError): StreamState()
 data class StreamStateQuit(val reason: QuitReason, val reasonString: String?): StreamState()
 /** The stream could not be started for a reason that is explained by [message]. */
-data class StreamStateFailed(val message: String): StreamState()
+data class StreamStateFailed(val message: String, val retryable: Boolean = false): StreamState()
 data class StreamStateLoginPinRequest(val pinIncorrect: Boolean): StreamState()
 /** The connection was lost (or could not be established while recovering) and a new attempt is scheduled. */
 data class StreamStateReconnecting(val attempt: Int, val reason: QuitReason?): StreamState()
@@ -46,9 +46,6 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 	companion object
 	{
 		private const val TAG = "StreamSession"
-
-		/** How long the stream is kept alive while the activity is not visible (home, screen off, ...). */
-		const val BACKGROUND_GRACE_MS = 30_000L
 
 		private const val REST_MODE_SEND_DELAY_MS = 600L
 		private const val RECONNECT_TOTAL_MS = 60_000L
@@ -112,12 +109,12 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 		startSession()
 	}
 
-	/** Called when the UI is no longer visible. The stream stays alive for [BACKGROUND_GRACE_MS]. */
+	/** Called when the UI is no longer visible. The stream stays alive for the configured grace period. */
 	fun enterBackground()
 	{
 		mainHandler.removeCallbacks(backgroundTimeout)
 		if(synchronized(lock) { active })
-			mainHandler.postDelayed(backgroundTimeout, BACKGROUND_GRACE_MS)
+			mainHandler.postDelayed(backgroundTimeout, com.metallic.chiaki.common.Preferences(appContext).backgroundGraceSeconds * 1000L)
 	}
 
 	/** Stops everything immediately. Never blocks: the native teardown runs on the session thread. */
@@ -190,7 +187,7 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			holepunch = PsnNative.holepunchCreate(token)
 			if(holepunch == 0L)
 			{
-				postState(gen, StreamStateFailed(appContext.getString(com.metallic.chiaki.R.string.stream_psn_failed, "init")))
+				postState(gen, StreamStateFailed(appContext.getString(com.metallic.chiaki.R.string.stream_psn_failed, "init"), retryable = true))
 				return
 			}
 			val abandoned = synchronized(lock) {
@@ -210,7 +207,7 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			{
 				PsnNative.holepunchFree(holepunch)
 				if(!stale)
-					postState(gen, StreamStateFailed(appContext.getString(com.metallic.chiaki.R.string.stream_psn_failed, result.toString())))
+					postState(gen, StreamStateFailed(appContext.getString(com.metallic.chiaki.R.string.stream_psn_failed, result.toString()), retryable = true))
 				return
 			}
 		}
@@ -296,6 +293,16 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 				reconnectAttempt = 0
 				_state.value = state
 			}
+			is StreamStateFailed ->
+			{
+				// A PSN connection that can't be established right now (e.g. while the phone switches networks)
+				// is retried like a lost stream, but only when we are already recovering.
+				if(!(state.retryable && scheduleBackoffRetry(false, null)))
+				{
+					stopMonitoring()
+					_state.value = state
+				}
+			}
 			is StreamStateQuit ->
 			{
 				if(!tryScheduleReconnect(state.reason))
@@ -334,11 +341,18 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 	{
 		if(!shouldRetry(reason))
 			return false
+		return scheduleBackoffRetry(reason.value == QuitReason.SESSION_REQUEST_RP_IN_USE, reason)
+	}
+
+	/** Schedules the next attempt with backoff. @return false when the retry budget is used up (or there is nothing to recover) */
+	private fun scheduleBackoffRetry(inUse: Boolean, reason: QuitReason?): Boolean
+	{
+		if(reason == null && reconnectAttempt == 0)
+			return false
 
 		val now = android.os.SystemClock.elapsedRealtime()
 		if(reconnectAttempt == 0)
 			reconnectStartMs = now
-		val inUse = reason.value == QuitReason.SESSION_REQUEST_RP_IN_USE
 		val budget = if(inUse) RP_IN_USE_TOTAL_MS else RECONNECT_TOTAL_MS
 		if(now - reconnectStartMs > budget)
 		{

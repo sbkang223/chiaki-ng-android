@@ -323,7 +323,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	// and never lowers its bitrate.
 	connect_info.packet_loss_max = 0.05;
 	connect_info.enable_idr_on_fec_failure = true;
-	connect_info.stream_recv_timeout_ms = 5000;
+	connect_info.stream_recv_timeout_ms = (uint32_t)E->GetIntField(env, connect_info_obj, E->GetFieldID(env, connect_info_class, "streamTimeoutMs", "I"));
 	connect_info.disconnect_resend_count = 2;
 
 	session = CHIAKI_NEW(AndroidChiakiSession);

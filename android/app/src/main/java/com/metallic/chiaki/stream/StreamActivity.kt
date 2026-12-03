@@ -76,6 +76,9 @@ class StreamActivity : AppCompatActivity()
 		binding = ActivityStreamBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 
+		if(connectInfo.ps5 && connectInfo.videoProfile.codec == com.metallic.chiaki.lib.Codec.CODEC_H265_HDR)
+			window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_HDR
+
 		WindowCompat.setDecorFitsSystemWindows(window, false)
 		if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
 			window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }

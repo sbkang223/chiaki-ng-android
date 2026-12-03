@@ -82,6 +82,18 @@
             app:title="@string/preferences_codec_title"
             app:summary="%s"
             app:icon="@drawable/ic_codec"/>
+
+        <ListPreference
+            app:key="@string/preferences_background_grace_key"
+            app:title="@string/preferences_background_grace_title"
+            app:summary="%s"
+            app:icon="@drawable/ic_log"/>
+
+        <ListPreference
+            app:key="@string/preferences_stream_timeout_key"
+            app:title="@string/preferences_stream_timeout_title"
+            app:summary="%s"
+            app:icon="@drawable/ic_bitrate"/>
     </PreferenceCategory>
 
     <PreferenceCategory

@@ -19,6 +19,8 @@ import kotlin.math.min
 
 class Preferences(context: Context)
 {
+	private val appContext = context.applicationContext
+
 	enum class Resolution(val value: String, @StringRes val title: Int, val preset: VideoResolutionPreset)
 	{
 		RES_360P("360p", R.string.preferences_resolution_title_360p, VideoResolutionPreset.RES_360P),
@@ -36,7 +38,8 @@ class Preferences(context: Context)
 	enum class Codec(val value: String, @StringRes val title: Int, val codec: com.metallic.chiaki.lib.Codec)
 	{
 		CODEC_H264("h264", R.string.preferences_codec_title_h264, com.metallic.chiaki.lib.Codec.CODEC_H264),
-		CODEC_H265("h265", R.string.preferences_codec_title_h265, com.metallic.chiaki.lib.Codec.CODEC_H265)
+		CODEC_H265("h265", R.string.preferences_codec_title_h265, com.metallic.chiaki.lib.Codec.CODEC_H265),
+		CODEC_H265_HDR("h265_hdr", R.string.preferences_codec_title_h265_hdr, com.metallic.chiaki.lib.Codec.CODEC_H265_HDR)
 	}
 
 	companion object
@@ -127,6 +130,18 @@ class Preferences(context: Context)
 	private val _bitrateAutoFlow by lazy { MutableStateFlow(bitrateAuto) }
 	val bitrateAutoFlow: StateFlow<Int> get() = _bitrateAutoFlow.asStateFlow()
 
+	val backgroundGraceKey get() = resources.getString(R.string.preferences_background_grace_key)
+	/** How long a stream is kept while the app is in the background, in seconds */
+	var backgroundGraceSeconds
+		get() = sharedPreferences.getString(backgroundGraceKey, "30")?.toIntOrNull() ?: 30
+		set(value) { sharedPreferences.edit().putString(backgroundGraceKey, value.toString()).apply() }
+
+	val streamTimeoutKey get() = resources.getString(R.string.preferences_stream_timeout_key)
+	/** How long nothing may be received from the console before the connection counts as lost, in seconds. 0 = never. */
+	var streamTimeoutSeconds
+		get() = sharedPreferences.getString(streamTimeoutKey, "5")?.toIntOrNull() ?: 5
+		set(value) { sharedPreferences.edit().putString(streamTimeoutKey, value.toString()).apply() }
+
 	val codecKey get() = resources.getString(R.string.preferences_codec_key)
 	var codec
 		get() = sharedPreferences.getString(codecKey, codecDefault.value)?.let { value ->
@@ -141,5 +156,11 @@ class Preferences(context: Context)
 			it
 		else
 			it.copy(bitrate = bitrate)
+	}.let {
+		// HDR can come from imported settings, never use it where it can't work
+		if(it.codec == com.metallic.chiaki.lib.Codec.CODEC_H265_HDR && !(HdrSupport.isDisplayHdrCapable(appContext) && HdrSupport.isHevcMain10DecoderAvailable()))
+			it.copy(codec = com.metallic.chiaki.lib.Codec.CODEC_H265)
+		else
+			it
 	}
 }

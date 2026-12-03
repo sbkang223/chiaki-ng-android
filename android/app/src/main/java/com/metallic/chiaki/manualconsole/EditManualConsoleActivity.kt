@@ -2,6 +2,7 @@
 
 package com.metallic.chiaki.manualconsole
 
+import com.metallic.chiaki.common.ext.applySystemBarsPadding
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -37,6 +38,7 @@ class EditManualConsoleActivity: AppCompatActivity(), RevealActivity
 		super.onCreate(savedInstanceState)
 		binding = ActivityEditManualBinding.inflate(layoutInflater)
 		setContentView(binding.root)
+		binding.root.applySystemBarsPadding()
 		handleReveal()
 
 		viewModel = ViewModelProvider(this, viewModelFactory {

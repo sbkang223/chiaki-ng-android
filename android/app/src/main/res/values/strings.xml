@@ -87,6 +87,13 @@
     <string name="preferences_bitrate_auto">Auto (%d)</string>
     <string name="preferences_codec_title_h264">H264</string>
     <string name="preferences_codec_title_h265">H265 (PS5 only)</string>
+    <string name="preferences_codec_title_h265_hdr">H265 HDR10 (PS5 only, experimental)</string>
+    <string name="preferences_background_grace_title">Keep stream in background</string>
+    <string name="preferences_background_grace_summary">How long the stream keeps running when you leave the app or turn the screen off: %s</string>
+    <string name="preferences_stream_timeout_title">Connection loss timeout</string>
+    <string name="preferences_stream_timeout_summary">Treat the connection as lost when nothing is received for: %s</string>
+    <string name="preferences_seconds_format">%d s</string>
+    <string name="preferences_seconds_never">Never</string>
     <string name="preferences_swap_cross_moon_title">Swap Cross/Moon and Box/Pyramid Buttons</string>
     <string name="preferences_swap_cross_moon_summary">Swap face buttons if default mapping is incorrect (e.g. for 8BitDo controllers)</string>
     <string name="preferences_rumble_enabled_title">Rumble</string>
@@ -136,4 +143,6 @@
     <string name="preferences_fps_key">stream_fps</string>
     <string name="preferences_bitrate_key">stream_bitrate</string>
     <string name="preferences_codec_key">stream_codec</string>
+    <string name="preferences_background_grace_key">background_grace_seconds</string>
+    <string name="preferences_stream_timeout_key">stream_timeout_seconds</string>
 </resources>
