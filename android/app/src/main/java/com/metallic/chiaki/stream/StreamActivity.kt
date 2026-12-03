@@ -113,6 +113,13 @@ class StreamActivity : AppCompatActivity()
 			showOverlay()
 		}
 
+		binding.statsSwitch.isChecked = viewModel.preferences.statsOverlayEnabled
+		binding.statsSwitch.setOnCheckedChangeListener { _, isChecked ->
+			viewModel.preferences.statsOverlayEnabled = isChecked
+			updateStatsPolling()
+			showOverlay()
+		}
+
 		binding.displayModeToggle.addOnButtonCheckedListener { _, _, _ ->
 			adjustStreamViewAspect()
 			showOverlay()
@@ -156,16 +163,39 @@ class StreamActivity : AppCompatActivity()
 		}
 	}
 
+	private val statsHandler = Handler(Looper.getMainLooper())
+	private val statsRunnable = object: Runnable
+	{
+		override fun run()
+		{
+			val stats = viewModel.session.getStats()
+			if(stats != null)
+				binding.statsText.text = getString(R.string.stream_stats_format, stats.bitrateMbps, stats.packetLoss * 100.0, stats.rttMs, stats.framesLost)
+			statsHandler.postDelayed(this, 1000)
+		}
+	}
+
+	private fun updateStatsPolling()
+	{
+		statsHandler.removeCallbacks(statsRunnable)
+		val enabled = viewModel.preferences.statsOverlayEnabled
+		binding.statsText.isVisible = enabled
+		if(enabled)
+			statsHandler.post(statsRunnable)
+	}
+
 	override fun onResume()
 	{
 		super.onResume()
 		hideSystemUI()
 		viewModel.session.resume()
+		updateStatsPolling()
 	}
 
 	override fun onPause()
 	{
 		super.onPause()
+		statsHandler.removeCallbacks(statsRunnable)
 		// Back button / finish(): tear down right away. Otherwise (home, screen off, folding) keep the
 		// stream for a grace period, see onStop().
 		if(isFinishing)

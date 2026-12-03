@@ -418,6 +418,12 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			{
 				val surface = holder.surface
 				val hadSurface = this@StreamSession.surface != null
+				if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+				{
+					// Lets the 120 Hz panel pick a refresh rate that is a multiple of the stream's frame rate
+					try { surface.setFrameRate(connectInfo.videoProfile.maxFPS.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE) }
+					catch(e: Exception) { Log.w(TAG, "setFrameRate failed", e) }
+				}
 				this@StreamSession.surface = surface
 				synchronized(lock) {
 					nativeSession?.let {
@@ -437,6 +443,9 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			}
 		})
 	}
+
+	/** Safe to call from the main thread at any time. */
+	fun getStats(): Session.Stats? = synchronized(lock) { if(connected) nativeSession?.getStats() else null }
 
 	fun setLoginPin(pin: String)
 	{

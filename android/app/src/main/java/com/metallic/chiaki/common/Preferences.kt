@@ -69,6 +69,11 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getBoolean(onScreenControlsEnabledKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(onScreenControlsEnabledKey, value).apply() }
 
+	val statsOverlayEnabledKey get() = resources.getString(R.string.preferences_stats_overlay_enabled_key)
+	var statsOverlayEnabled
+		get() = sharedPreferences.getBoolean(statsOverlayEnabledKey, false)
+		set(value) { sharedPreferences.edit().putBoolean(statsOverlayEnabledKey, value).apply() }
+
 	val touchpadOnlyEnabledKey get() = resources.getString(R.string.preferences_touchpad_only_enabled_key)
 	var touchpadOnlyEnabled
 		get() = sharedPreferences.getBoolean(touchpadOnlyEnabledKey, false)

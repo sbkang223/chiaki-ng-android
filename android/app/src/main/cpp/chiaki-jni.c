@@ -446,6 +446,29 @@ JNIEXPORT void JNICALL JNI_FCN(sessionRequestIdr)(JNIEnv *env, jobject obj, jlon
 	chiaki_session_request_idr(&session->session);
 }
 
+/**
+ * @return [measured bitrate (MBit/s), packet loss (0..1), rtt (ms), frames lost (total)]
+ */
+JNIEXPORT jdoubleArray JNICALL JNI_FCN(sessionGetStats)(JNIEnv *env, jobject obj, jlong ptr)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	ChiakiStreamConnection *sc = &session->session.stream_connection;
+	jdouble values[4] = { 0, 0, 0, 0 };
+	if(chiaki_mutex_lock(&sc->state_mutex) == CHIAKI_ERR_SUCCESS)
+	{
+		values[0] = sc->measured_bitrate;
+		values[1] = sc->congestion_control.packet_loss;
+		values[2] = (double)session->session.rtt_us / 1000.0;
+		if(sc->video_receiver)
+			values[3] = (double)chiaki_video_receiver_get_frames_lost_total(sc->video_receiver);
+		chiaki_mutex_unlock(&sc->state_mutex);
+	}
+	jdoubleArray r = E->NewDoubleArray(env, 4);
+	if(r)
+		E->SetDoubleArrayRegion(env, r, 0, 4, values);
+	return r;
+}
+
 JNIEXPORT void JNICALL JNI_FCN(sessionSetControllerState)(JNIEnv *env, jobject obj, jlong ptr, jobject controller_state_java)
 {
 	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;

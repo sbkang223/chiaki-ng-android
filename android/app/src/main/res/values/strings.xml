@@ -110,6 +110,9 @@
     <!-- Don't localize these -->
     <string name="preferences_discovery_enabled_key">discovery_enabled</string>
     <string name="preferences_on_screen_controls_enabled_key">on_screen_controls_enabled</string>
+    <string name="preferences_stats_overlay_enabled_key">stats_overlay_enabled</string>
+    <string name="stream_stats_overlay">Stats</string>
+    <string name="stream_stats_format">%1$.1f Mbit/s   loss %2$.1f%%   RTT %3$.0f ms   dropped %4$d</string>
     <string name="preferences_touchpad_only_enabled_key">touchpad_only_enabled</string>
     <string name="preferences_rumble_enabled_key">rumble_enabled</string>
     <string name="preferences_motion_enabled_key">motion_enabled</string>

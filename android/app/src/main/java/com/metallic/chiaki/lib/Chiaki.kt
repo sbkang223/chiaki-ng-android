@@ -94,6 +94,7 @@ private class ChiakiNative
 		@JvmStatic external fun sessionSetControllerState(ptr: Long, controllerState: ControllerState)
 		@JvmStatic external fun sessionSetLoginPin(ptr: Long, pin: String)
 		@JvmStatic external fun sessionRequestIdr(ptr: Long)
+		@JvmStatic external fun sessionGetStats(ptr: Long): DoubleArray?
 		@JvmStatic external fun discoveryServiceCreate(result: CreateResult, options: DiscoveryServiceOptions, javaService: DiscoveryService)
 		@JvmStatic external fun discoveryServiceFree(ptr: Long)
 		@JvmStatic external fun discoveryServiceWakeup(ptr: Long, host: String, userCredential: Long, ps5: Boolean)
@@ -372,6 +373,16 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 			ChiakiNative.sessionJoin(nativePtr)
 		ChiakiNative.sessionFree(nativePtr)
 		nativePtr = 0L
+	}
+
+	data class Stats(val bitrateMbps: Double, val packetLoss: Double, val rttMs: Double, val framesLost: Long)
+
+	fun getStats(): Stats?
+	{
+		if(nativePtr == 0L)
+			return null
+		val v = ChiakiNative.sessionGetStats(nativePtr) ?: return null
+		return Stats(v[0], v[1], v[2], v[3].toLong())
 	}
 
 	fun requestIdr()
