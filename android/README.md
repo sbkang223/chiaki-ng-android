@@ -196,6 +196,16 @@ All opt-in, the default behavior of the other clients is unchanged.
 | `RP_IN_USE` ("already in use") after leaving a stream | the console still holds the old session; the app retries for 45 s on its own |
 | Build cannot find the NDK | install `ndk;28.2.13676358` or adjust `ndkVersion` in `app/build.gradle` |
 
+## Keeping up with upstream
+
+```bash
+git remote add upstream https://github.com/chiaki-ng/chiaki-ng.git   # once
+git fetch upstream && git merge upstream/main
+```
+
+The changes of this fork are limited to `android/`, a few additions in `lib/` and `test/`, and the release workflow, which
+keeps merges small.
+
 ## License
 
 AGPL-3.0 with the OpenSSL exception, see [`../COPYING`](../COPYING).
