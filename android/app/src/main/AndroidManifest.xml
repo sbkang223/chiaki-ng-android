@@ -59,6 +59,10 @@
             android:name=".settings.SettingsActivity" />
 
         <activity
+            android:name=".psn.PsnLoginActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize" />
+
+        <activity
             android:name=".regist.RegistActivity"
             android:theme="@style/MageTheme"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"

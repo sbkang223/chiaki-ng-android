@@ -111,6 +111,15 @@
     <string name="preferences_discovery_enabled_key">discovery_enabled</string>
     <string name="preferences_on_screen_controls_enabled_key">on_screen_controls_enabled</string>
     <string name="preferences_stats_overlay_enabled_key">stats_overlay_enabled</string>
+    <string name="preferences_psn_account_title">PSN account</string>
+    <string name="preferences_psn_logged_in">Logged in. Tap to log out.</string>
+    <string name="preferences_psn_logged_out">Log in to connect to your consoles over the internet.</string>
+    <string name="psn_login_title">PSN login</string>
+    <string name="psn_login_success">Logged in to PSN</string>
+    <string name="psn_login_failed">PSN login failed</string>
+    <string name="psn_remote_label">Remote (PSN)</string>
+    <string name="stream_psn_login_required">PSN login is required. Log in from the settings.</string>
+    <string name="stream_psn_failed">Could not connect through PSN: %1$s</string>
     <string name="stream_ps_home">PS</string>
     <string name="stream_rest_mode">Rest mode</string>
     <string name="stream_stats_overlay">Stats</string>

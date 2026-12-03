@@ -69,6 +69,13 @@ if (NOT CHIAKI_IS_SWITCH)
 		set(HTTP_ONLY ON)
 		set(ENABLE_WEBSOCKETS ON)
 		set(CHIAKI_CURL_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/curl")
+	if(ANDROID)
+		# There is no CA bundle file on Android and its system certificate directory is not usable by OpenSSL.
+		# The app writes a bundle generated from the system trust store to this fixed location (see CaBundle.kt).
+		set(CURL_CA_PATH "none" CACHE STRING "" FORCE)
+		set(CURL_CA_BUNDLE "/data/data/com.metallic.chiaki/no_backup/cacert.pem" CACHE STRING "" FORCE)
+		set(CURL_CA_FALLBACK OFF CACHE BOOL "" FORCE)
+	endif()
 	if(WIN32)
 		include("${PROJECT_SOURCE_DIR}/cmake/CurlSchannelAia.cmake")
 		set(USE_SSLEAY ON)

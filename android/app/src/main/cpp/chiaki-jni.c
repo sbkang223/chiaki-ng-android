@@ -10,6 +10,7 @@
 #include <chiaki/session.h>
 #include <chiaki/discoveryservice.h>
 #include <chiaki/regist.h>
+#include <chiaki/remote/holepunch.h>
 
 #include <string.h>
 #include <linux/in.h>
@@ -237,9 +238,10 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 	}
 }
 
-JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject result, jobject connect_info_obj, jstring log_file_str, jboolean log_verbose, jobject java_session)
+JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject result, jobject connect_info_obj, jstring log_file_str, jboolean log_verbose, jobject java_session, jlong holepunch_ptr, jbyteArray psn_account_id_array)
 {
 	AndroidChiakiSession *session = NULL;
+	bool holepunch_owned_by_lib = false;
 	ChiakiLog *log = malloc(sizeof(ChiakiLog));
 	const char *log_file = log_file_str ? E->GetStringUTFChars(env, log_file_str, NULL) : NULL;
 	android_chiaki_file_log_init(log, log_verbose ? CHIAKI_LOG_ALL : (CHIAKI_LOG_ALL & ~CHIAKI_LOG_VERBOSE), log_file);
@@ -303,6 +305,20 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 
 	connect_info.video_profile_auto_downgrade = true;
 
+	if(holepunch_ptr)
+	{
+		if(!psn_account_id_array || E->GetArrayLength(env, psn_account_id_array) != CHIAKI_PSN_ACCOUNT_ID_SIZE)
+		{
+			CHIAKI_LOGE(log, "PSN account id passed from Java has invalid length");
+			err = CHIAKI_ERR_INVALID_DATA;
+			goto beach;
+		}
+		connect_info.holepunch_session = (ChiakiHolepunchSession)holepunch_ptr;
+		jbyte *account_bytes = E->GetByteArrayElements(env, psn_account_id_array, NULL);
+		memcpy(connect_info.psn_account_id, account_bytes, CHIAKI_PSN_ACCOUNT_ID_SIZE);
+		E->ReleaseByteArrayElements(env, psn_account_id_array, account_bytes, JNI_ABORT);
+	}
+
 	// Stability / quality defaults: without packet_loss_max the console is never told about loss
 	// and never lowers its bitrate.
 	connect_info.packet_loss_max = 0.05;
@@ -340,6 +356,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 
 	android_chiaki_audio_decoder_set_cb(&session->audio_decoder, android_chiaki_audio_output_settings, android_chiaki_audio_output_frame, session->audio_output);
 
+	holepunch_owned_by_lib = true; // chiaki_session_init takes ownership, even if it fails
 	err = chiaki_session_init(&session->session, &connect_info, log);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
@@ -393,6 +410,8 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	chiaki_session_set_audio_sink(&session->session, &audio_sink);
 
 beach:
+	if(holepunch_ptr && !holepunch_owned_by_lib)
+		chiaki_holepunch_session_fini((ChiakiHolepunchSession)holepunch_ptr);
 	if(!session && log)
 	{
 		android_chiaki_file_log_fini(log);
@@ -402,6 +421,149 @@ beach:
 	free(host_str);
 	E->SetIntField(env, result, E->GetFieldID(env, result_class, "errorCode", "I"), (jint)err);
 	E->SetLongField(env, result, E->GetFieldID(env, result_class, "ptr", "J"), (jlong)session);
+}
+
+
+// ------------------------------------------------------------------------------------------------
+// PSN remote play (holepunch)
+// ------------------------------------------------------------------------------------------------
+
+JNIEXPORT jstring JNICALL JNI_FCN(psnGenerateDuid)(JNIEnv *env, jobject obj)
+{
+	char duid[CHIAKI_DUID_STR_SIZE];
+	size_t duid_size = sizeof(duid);
+	if(chiaki_holepunch_generate_client_device_uid(duid, &duid_size) != CHIAKI_ERR_SUCCESS)
+		return NULL;
+	return E->NewStringUTF(env, duid);
+}
+
+static char *hex_encode(const uint8_t *buf, size_t len)
+{
+	char *r = malloc(len * 2 + 1);
+	if(!r)
+		return NULL;
+	for(size_t i = 0; i < len; i++)
+		sprintf(r + i * 2, "%02x", buf[i]);
+	return r;
+}
+
+/**
+ * @return one string per device, "duidhex\tname\tremoteplayEnabled(0/1)", or a single string starting
+ * with '!' followed by the error on failure
+ */
+JNIEXPORT jobjectArray JNICALL JNI_FCN(psnListDevices)(JNIEnv *env, jobject obj, jstring token_str, jboolean ps5)
+{
+	jclass string_class = E->FindClass(env, "java/lang/String");
+	const char *token = E->GetStringUTFChars(env, token_str, NULL);
+	ChiakiHolepunchDeviceInfo *devices = NULL;
+	size_t count = 0;
+	ChiakiErrorCode err = chiaki_holepunch_list_devices(token,
+			ps5 ? CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5 : CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS4,
+			&devices, &count, &global_log);
+	E->ReleaseStringUTFChars(env, token_str, token);
+
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		char msg[96];
+		snprintf(msg, sizeof(msg), "!%s", chiaki_error_string(err));
+		jobjectArray r = E->NewObjectArray(env, 1, string_class, NULL);
+		E->SetObjectArrayElement(env, r, 0, E->NewStringUTF(env, msg));
+		return r;
+	}
+
+	jobjectArray r = E->NewObjectArray(env, (jsize)count, string_class, NULL);
+	for(size_t i = 0; i < count; i++)
+	{
+		char *duid_hex = hex_encode(devices[i].device_uid, sizeof(devices[i].device_uid));
+		char line[256];
+		snprintf(line, sizeof(line), "%s\t%.32s\t%d", duid_hex ? duid_hex : "", devices[i].device_name, devices[i].remoteplay_enabled ? 1 : 0);
+		free(duid_hex);
+		E->SetObjectArrayElement(env, r, (jsize)i, E->NewStringUTF(env, line));
+	}
+	if(devices)
+		chiaki_holepunch_free_device_list(&devices);
+	return r;
+}
+
+JNIEXPORT jlong JNICALL JNI_FCN(psnHolepunchCreate)(JNIEnv *env, jobject obj, jstring token_str)
+{
+	const char *token = E->GetStringUTFChars(env, token_str, NULL);
+	ChiakiHolepunchSession hp = chiaki_holepunch_session_init(token, &global_log);
+	E->ReleaseStringUTFChars(env, token_str, token);
+	return (jlong)hp;
+}
+
+/** Blocks until the control connection to the console has been punched or it failed/was cancelled. */
+JNIEXPORT jint JNICALL JNI_FCN(psnHolepunchConnect)(JNIEnv *env, jobject obj, jlong ptr, jstring duid_str, jboolean ps5)
+{
+	ChiakiHolepunchSession hp = (ChiakiHolepunchSession)ptr;
+	const char *duid = E->GetStringUTFChars(env, duid_str, NULL);
+	size_t duid_len = strlen(duid);
+	uint8_t duid_bytes[32] = { 0 };
+	ChiakiErrorCode err = CHIAKI_ERR_SUCCESS;
+	if(duid_len != sizeof(duid_bytes) * 2)
+		err = CHIAKI_ERR_INVALID_DATA;
+	else
+	{
+		for(size_t i = 0; i < sizeof(duid_bytes); i++)
+		{
+			unsigned int v;
+			if(sscanf(duid + i * 2, "%2x", &v) != 1)
+			{
+				err = CHIAKI_ERR_INVALID_DATA;
+				break;
+			}
+			duid_bytes[i] = (uint8_t)v;
+		}
+	}
+	E->ReleaseStringUTFChars(env, duid_str, duid);
+	if(err != CHIAKI_ERR_SUCCESS)
+		return err;
+
+	// same sequence as StreamSession::ConnectPsnConnection() in the desktop GUI
+	err = chiaki_holepunch_upnp_discover(hp);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(&global_log, "PSN: upnp discover failed: %s", chiaki_error_string(err));
+		return err;
+	}
+	err = chiaki_holepunch_session_create(hp);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(&global_log, "PSN: session create failed: %s", chiaki_error_string(err));
+		return err;
+	}
+	err = holepunch_session_create_offer(hp);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(&global_log, "PSN: create offer failed: %s", chiaki_error_string(err));
+		return err;
+	}
+	err = chiaki_holepunch_session_start(hp, duid_bytes, ps5 ? CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5 : CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS4);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(&global_log, "PSN: session start failed: %s", chiaki_error_string(err));
+		return err;
+	}
+	err = chiaki_holepunch_session_punch_hole(hp, CHIAKI_HOLEPUNCH_PORT_TYPE_CTRL);
+	if(err != CHIAKI_ERR_SUCCESS)
+		CHIAKI_LOGE(&global_log, "PSN: punching hole for control connection failed: %s", chiaki_error_string(err));
+	else
+		CHIAKI_LOGI(&global_log, "PSN: control connection punched");
+	return err;
+}
+
+JNIEXPORT void JNICALL JNI_FCN(psnHolepunchCancel)(JNIEnv *env, jobject obj, jlong ptr)
+{
+	if(ptr)
+		chiaki_holepunch_main_thread_cancel((ChiakiHolepunchSession)ptr, false);
+}
+
+/** Only for sessions that were never passed to sessionCreate (which takes ownership). */
+JNIEXPORT void JNICALL JNI_FCN(psnHolepunchFree)(JNIEnv *env, jobject obj, jlong ptr)
+{
+	if(ptr)
+		chiaki_holepunch_session_fini((ChiakiHolepunchSession)ptr);
 }
 
 JNIEXPORT void JNICALL JNI_FCN(sessionFree)(JNIEnv *env, jobject obj, jlong ptr)

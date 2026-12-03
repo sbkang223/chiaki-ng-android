@@ -353,6 +353,24 @@ class StreamActivity : AppCompatActivity()
 				}
 			}
 
+			is StreamStateFailed ->
+			{
+				if(dialogContents != CreateErrorDialog)
+				{
+					dialog?.dismiss()
+					val dialog = MaterialAlertDialogBuilder(this)
+						.setMessage(state.message)
+						.setOnDismissListener {
+							dialog = null
+							finish()
+						}
+						.setNegativeButton(R.string.action_quit_session) { _, _ -> }
+						.create()
+					dialogContents = CreateErrorDialog
+					dialog.show()
+				}
+			}
+
 			is StreamStateLoginPinRequest ->
 			{
 				if(dialogContents != PinRequestDialog)

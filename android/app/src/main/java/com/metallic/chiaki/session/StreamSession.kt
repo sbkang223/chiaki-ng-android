@@ -15,6 +15,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.metallic.chiaki.common.LogManager
 import com.metallic.chiaki.lib.*
+import com.metallic.chiaki.psn.PsnAccount
 import java.util.concurrent.Executors
 
 sealed class StreamState
@@ -23,6 +24,8 @@ object StreamStateConnecting: StreamState()
 object StreamStateConnected: StreamState()
 data class StreamStateCreateError(val error: CreateError): StreamState()
 data class StreamStateQuit(val reason: QuitReason, val reasonString: String?): StreamState()
+/** The stream could not be started for a reason that is explained by [message]. */
+data class StreamStateFailed(val message: String): StreamState()
 data class StreamStateLoginPinRequest(val pinIncorrect: Boolean): StreamState()
 /** The connection was lost (or could not be established while recovering) and a new attempt is scheduled. */
 data class StreamStateReconnecting(val attempt: Int, val reason: QuitReason?): StreamState()
@@ -65,6 +68,7 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 	private var generation = 0 // guarded by lock
 	private var active = false // guarded by lock: a session exists or is being created for the current generation
 	private var nativeSession: Session? = null // guarded by lock
+	private var pendingHolepunch = 0L // guarded by lock: PSN connection that is being established
 
 	private val _state = MutableLiveData<StreamState>(StreamStateIdle)
 	val state: LiveData<StreamState> get() = _state
@@ -154,6 +158,9 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			active = false
 			s = nativeSession
 			nativeSession = null
+			// abort a PSN connection that is still being established
+			if(pendingHolepunch != 0L)
+				PsnNative.holepunchCancel(pendingHolepunch)
 		}
 		if(s != null)
 			executor.execute {
@@ -166,9 +173,51 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 	{
 		synchronized(lock) { if(gen != generation) return }
 
+		var holepunch = 0L
+		var psnAccountId: ByteArray? = null
+		val psn = connectInfo.psn
+		if(psn != null)
+		{
+			val account = PsnAccount.get(appContext)
+			val token = account.validAccessToken()
+			psnAccountId = account.psnAccountId
+			if(token == null || psnAccountId == null)
+			{
+				postState(gen, StreamStateFailed(appContext.getString(com.metallic.chiaki.R.string.stream_psn_login_required)))
+				return
+			}
+			holepunch = PsnNative.holepunchCreate(token)
+			if(holepunch == 0L)
+			{
+				postState(gen, StreamStateFailed(appContext.getString(com.metallic.chiaki.R.string.stream_psn_failed, "init")))
+				return
+			}
+			val abandoned = synchronized(lock) {
+				if(gen != generation) true else { pendingHolepunch = holepunch; false }
+			}
+			if(abandoned)
+			{
+				PsnNative.holepunchFree(holepunch)
+				return
+			}
+			val result = PsnNative.holepunchConnect(holepunch, psn.duid, connectInfo.ps5)
+			val stale = synchronized(lock) {
+				pendingHolepunch = 0L // from here on it can't be cancelled any more
+				gen != generation
+			}
+			if(!result.isSuccess || stale)
+			{
+				PsnNative.holepunchFree(holepunch)
+				if(!stale)
+					postState(gen, StreamStateFailed(appContext.getString(com.metallic.chiaki.R.string.stream_psn_failed, result.toString())))
+				return
+			}
+		}
+
+		// The native session owns the holepunch session from here on, also if creating it fails
 		val s = try
 		{
-			Session(connectInfo, logManager.createNewFile().file.absolutePath, logVerbose)
+			Session(connectInfo, logManager.createNewFile().file.absolutePath, logVerbose, holepunch, psnAccountId)
 		}
 		catch(e: CreateError)
 		{

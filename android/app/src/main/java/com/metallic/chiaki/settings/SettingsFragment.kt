@@ -17,6 +17,9 @@ import com.metallic.chiaki.common.exportAndShareAllSettings
 import com.metallic.chiaki.common.ext.viewModelFactory
 import com.metallic.chiaki.common.getDatabase
 import com.metallic.chiaki.common.importSettingsFromUri
+import com.metallic.chiaki.psn.PsnAccount
+import com.metallic.chiaki.psn.PsnLoginActivity
+import androidx.activity.result.contract.ActivityResultContracts
 
 class DataStore(val preferences: Preferences): PreferenceDataStore()
 {
@@ -82,6 +85,8 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		private const val PICK_SETTINGS_JSON_REQUEST = 1
 	}
 
+	private var psnLoginLauncher: androidx.activity.result.ActivityResultLauncher<Intent>? = null
+
 	override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?)
 	{
 		val context = context ?: return
@@ -128,6 +133,25 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		viewModel.registeredHostsCount.observe(this, Observer {
 			registeredHostsPreference?.summary = getString(R.string.preferences_registered_hosts_summary, it)
 		})
+
+		val psnPreference = preferenceScreen.findPreference<Preference>("psn_account")
+		fun updatePsnPreference()
+		{
+			psnPreference?.setSummary(if(PsnAccount.get(context).isLoggedIn) R.string.preferences_psn_logged_in else R.string.preferences_psn_logged_out)
+		}
+		updatePsnPreference()
+		psnLoginLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { updatePsnPreference() }
+		psnPreference?.setOnPreferenceClickListener {
+			val account = PsnAccount.get(context)
+			if(account.isLoggedIn)
+			{
+				account.logout()
+				updatePsnPreference()
+			}
+			else
+				psnLoginLauncher?.launch(Intent(context, PsnLoginActivity::class.java))
+			true
+		}
 
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_export_settings_key))?.setOnPreferenceClickListener { exportSettings(); true }
 		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_import_settings_key))?.setOnPreferenceClickListener { importSettings(); true }

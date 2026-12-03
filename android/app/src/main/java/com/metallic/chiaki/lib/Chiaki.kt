@@ -69,8 +69,13 @@ data class ConnectInfo(
 	val host: String,
 	val registKey: ByteArray,
 	val morning: ByteArray,
-	val videoProfile: ConnectVideoProfile
+	val videoProfile: ConnectVideoProfile,
+	/** Set to connect through PSN (over the internet) instead of directly to [host] */
+	val psn: PsnConnectInfo? = null
 ): Parcelable
+
+@Parcelize
+data class PsnConnectInfo(val duid: String): Parcelable
 
 private class ChiakiNative
 {
@@ -85,7 +90,13 @@ private class ChiakiNative
 		@JvmStatic external fun quitReasonToString(value: Int): String
 		@JvmStatic external fun quitReasonIsError(value: Int): Boolean
 		@JvmStatic external fun videoProfilePreset(resolutionPreset: Int, fpsPreset: Int, codec: Codec): ConnectVideoProfile
-		@JvmStatic external fun sessionCreate(result: CreateResult, connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, javaSession: Session)
+		@JvmStatic external fun sessionCreate(result: CreateResult, connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, javaSession: Session, holepunchPtr: Long, psnAccountId: ByteArray?)
+		@JvmStatic external fun psnGenerateDuid(): String?
+		@JvmStatic external fun psnListDevices(token: String, ps5: Boolean): Array<String>?
+		@JvmStatic external fun psnHolepunchCreate(token: String): Long
+		@JvmStatic external fun psnHolepunchConnect(ptr: Long, duid: String, ps5: Boolean): Int
+		@JvmStatic external fun psnHolepunchCancel(ptr: Long)
+		@JvmStatic external fun psnHolepunchFree(ptr: Long)
 		@JvmStatic external fun sessionFree(ptr: Long)
 		@JvmStatic external fun sessionStart(ptr: Long): Int
 		@JvmStatic external fun sessionStop(ptr: Long): Int
@@ -337,7 +348,7 @@ data class LedEvent(val red: Int, val green: Int, val blue: Int): Event()
 
 class CreateError(val errorCode: ErrorCode): Exception("Failed to create a native object: $errorCode")
 
-class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
+class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, holepunchPtr: Long = 0L, psnAccountId: ByteArray? = null)
 {
 	interface EventCallback
 	{
@@ -351,7 +362,7 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 	init
 	{
 		val result = ChiakiNative.CreateResult(0, 0)
-		ChiakiNative.sessionCreate(result, connectInfo, logFile, logVerbose, this)
+		ChiakiNative.sessionCreate(result, connectInfo, logFile, logVerbose, this, holepunchPtr, psnAccountId)
 		val errorCode = ErrorCode(result.errorCode)
 		if(!errorCode.isSuccess)
 			throw CreateError(errorCode)
@@ -581,4 +592,30 @@ class Regist(
 	{
 		callback(event)
 	}
+}
+
+
+/** Access to the PSN remote play (holepunch) part of the native library. */
+object PsnNative
+{
+	data class Device(val duid: String, val name: String, val remotePlayEnabled: Boolean, val ps5: Boolean = false)
+
+	fun generateDuid(): String? = ChiakiNative.psnGenerateDuid()
+
+	/** @return the devices or null if the request failed (error in [lastError]) */
+	fun listDevices(token: String, ps5: Boolean): Result<List<Device>>
+	{
+		val lines = ChiakiNative.psnListDevices(token, ps5) ?: return Result.failure(Exception("native error"))
+		if(lines.size == 1 && lines[0].startsWith("!"))
+			return Result.failure(Exception(lines[0].substring(1)))
+		return Result.success(lines.mapNotNull {
+			val p = it.split('\t')
+			if(p.size < 3) null else Device(p[0], p[1], p[2] == "1")
+		})
+	}
+
+	fun holepunchCreate(token: String) = ChiakiNative.psnHolepunchCreate(token)
+	fun holepunchConnect(ptr: Long, duid: String, ps5: Boolean) = ErrorCode(ChiakiNative.psnHolepunchConnect(ptr, duid, ps5))
+	fun holepunchCancel(ptr: Long) = ChiakiNative.psnHolepunchCancel(ptr)
+	fun holepunchFree(ptr: Long) = ChiakiNative.psnHolepunchFree(ptr)
 }

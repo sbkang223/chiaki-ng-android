@@ -56,3 +56,22 @@ class ManualDisplayHost(
 
 	override fun toString() = "ManualDisplayHost{${registeredHost}, ${manualHost}}"
 }
+
+/** A console of the logged in PSN account that is reachable over the internet. */
+class PsnDisplayHost(
+	override val registeredHost: RegisteredHost?,
+	val duid: String,
+	override val name: String,
+	override val isPS5: Boolean
+): DisplayHost()
+{
+	override val host get() = ""
+	override val id get() = registeredHost?.serverMac?.toString()
+
+	override fun equals(other: Any?): Boolean =
+		other is PsnDisplayHost && other.duid == duid && other.registeredHost == registeredHost
+
+	override fun hashCode() = 31 * (registeredHost?.hashCode() ?: 0) + duid.hashCode()
+
+	override fun toString() = "PsnDisplayHost{${name}, ${duid}}"
+}
