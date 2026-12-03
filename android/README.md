@@ -139,6 +139,11 @@ git tag android-v1.11.0
 git push origin android-v1.11.0
 ```
 
+The files are named after the tag without its `android-` prefix (`chiaki-ng-android-v1.11.0.apk` and `.aab`). The release
+notes are generated: the message of the annotated tag (`git tag -a android-v1.11.0 -m "..."`), the SHA-256 of the
+signing certificate and of both files, a link to the status section of the README, and the commits since the previous
+`android-v*` release.
+
 Repository secrets used for signing: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.jks`),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. The workflow stops with a message naming the
 missing one. Keep a backup of the keystore: if it is lost, installed apps can no longer be updated.
