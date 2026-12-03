@@ -14,6 +14,17 @@ class StreamInput(val context: Context, val preferences: Preferences)
 {
 	var controllerStateChangedCallback: ((ControllerState) -> Unit)? = null
 
+	/** The physical gamepad that was used last, for rumble and lightbar feedback. */
+	val feedback = ControllerFeedback()
+
+	private fun trackDevice(event: InputEvent)
+	{
+		val source = event.source
+		if(source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
+			|| source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK)
+			feedback.deviceId = event.deviceId
+	}
+
 	val controllerState: ControllerState get()
 	{
 		val controllerState = sensorControllerState or keyControllerState or motionControllerState
@@ -122,7 +133,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 
 	fun dispatchKeyEvent(event: KeyEvent): Boolean
 	{
-		//Log.i("StreamSession", "key event $event")
+		trackDevice(event)
 		if(event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP)
 			return false
 
@@ -177,6 +188,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	{
 		if(event.source and InputDevice.SOURCE_CLASS_JOYSTICK != InputDevice.SOURCE_CLASS_JOYSTICK)
 			return false
+		trackDevice(event)
 		fun Float.signedAxis() = (this * Short.MAX_VALUE).toInt().toShort()
 		fun Float.unsignedAxis() = (this * UByte.MAX_VALUE.toFloat()).toUInt().toUByte()
 		motionControllerState.leftX = event.getAxisValue(MotionEvent.AXIS_X).signedAxis()

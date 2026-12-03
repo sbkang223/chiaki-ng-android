@@ -113,6 +113,15 @@ class StreamActivity : AppCompatActivity()
 			showOverlay()
 		}
 
+		binding.homeButton.setOnClickListener {
+			viewModel.session.goHome()
+			showOverlay()
+		}
+		binding.sleepButton.setOnClickListener {
+			viewModel.session.sleepConsoleAndQuit()
+			finish()
+		}
+
 		binding.statsSwitch.isChecked = viewModel.preferences.statsOverlayEnabled
 		binding.statsSwitch.setOnCheckedChangeListener { _, isChecked ->
 			viewModel.preferences.statsOverlayEnabled = isChecked
@@ -130,10 +139,17 @@ class StreamActivity : AppCompatActivity()
 		viewModel.session.state.observe(this, Observer { this.stateChanged(it) })
 		adjustStreamViewAspect()
 
+		viewModel.session.ledState.observe(this, Observer {
+			viewModel.input.feedback.setLightbar(it.red, it.green, it.blue)
+		})
+
 		if(Preferences(this).rumbleEnabled)
 		{
 			val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
 			viewModel.session.rumbleState.observe(this, Observer {
+				// Prefer the gamepad that is in use, fall back to the phone
+				if(viewModel.input.feedback.rumble(it.left.toInt(), it.right.toInt()))
+					return@Observer
 				val amplitude = min(255, (it.left.toInt() + it.right.toInt()) / 2)
 				vibrator.cancel()
 				if(amplitude == 0)
@@ -199,7 +215,10 @@ class StreamActivity : AppCompatActivity()
 		// Back button / finish(): tear down right away. Otherwise (home, screen off, folding) keep the
 		// stream for a grace period, see onStop().
 		if(isFinishing)
+		{
 			viewModel.session.shutdown()
+			viewModel.input.feedback.release()
+		}
 	}
 
 	override fun onStop()

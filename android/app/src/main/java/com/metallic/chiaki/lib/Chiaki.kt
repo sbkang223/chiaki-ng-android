@@ -94,6 +94,8 @@ private class ChiakiNative
 		@JvmStatic external fun sessionSetControllerState(ptr: Long, controllerState: ControllerState)
 		@JvmStatic external fun sessionSetLoginPin(ptr: Long, pin: String)
 		@JvmStatic external fun sessionRequestIdr(ptr: Long)
+		@JvmStatic external fun sessionGoHome(ptr: Long): Int
+		@JvmStatic external fun sessionGotoBed(ptr: Long): Int
 		@JvmStatic external fun sessionGetStats(ptr: Long): DoubleArray?
 		@JvmStatic external fun discoveryServiceCreate(result: CreateResult, options: DiscoveryServiceOptions, javaService: DiscoveryService)
 		@JvmStatic external fun discoveryServiceFree(ptr: Long)
@@ -331,6 +333,7 @@ object ConnectedEvent: Event()
 data class LoginPinRequestEvent(val pinIncorrect: Boolean): Event()
 data class QuitEvent(val reason: QuitReason, val reasonString: String?): Event()
 data class RumbleEvent(val left: UByte, val right: UByte): Event()
+data class LedEvent(val red: Int, val green: Int, val blue: Int): Event()
 
 class CreateError(val errorCode: ErrorCode): Exception("Failed to create a native object: $errorCode")
 
@@ -385,6 +388,9 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 		return Stats(v[0], v[1], v[2], v[3].toLong())
 	}
 
+	fun goHome() = ErrorCode(ChiakiNative.sessionGoHome(nativePtr))
+	fun gotoBed() = ErrorCode(ChiakiNative.sessionGotoBed(nativePtr))
+
 	fun requestIdr()
 	{
 		if(nativePtr != 0L)
@@ -409,6 +415,11 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 	private fun eventQuit(reasonValue: Int, reasonString: String?)
 	{
 		event(QuitEvent(QuitReason(reasonValue), reasonString))
+	}
+
+	private fun eventLed(red: Int, green: Int, blue: Int)
+	{
+		event(LedEvent(red and 0xff, green and 0xff, blue and 0xff))
 	}
 
 	private fun eventRumble(left: Int, right: Int)

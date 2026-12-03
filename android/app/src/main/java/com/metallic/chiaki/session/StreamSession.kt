@@ -70,6 +70,8 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 	val state: LiveData<StreamState> get() = _state
 	private val _rumbleState = MutableLiveData<RumbleEvent>(RumbleEvent(0U, 0U))
 	val rumbleState: LiveData<RumbleEvent> get() = _rumbleState
+	private val _ledState = MutableLiveData<LedEvent>()
+	val ledState: LiveData<LedEvent> get() = _ledState
 
 	@Volatile private var surface: Surface? = null
 
@@ -226,6 +228,7 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			is QuitEvent -> postState(gen, StreamStateQuit(event.reason, event.reasonString))
 			is LoginPinRequestEvent -> postState(gen, StreamStateLoginPinRequest(event.pinIncorrect))
 			is RumbleEvent -> _rumbleState.postValue(event)
+			is LedEvent -> _ledState.postValue(event)
 		}
 	}
 
@@ -446,6 +449,19 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 
 	/** Safe to call from the main thread at any time. */
 	fun getStats(): Session.Stats? = synchronized(lock) { if(connected) nativeSession?.getStats() else null }
+
+	/** Opens the PS home screen on the console. */
+	fun goHome() { executor.execute { synchronized(lock) { nativeSession?.goHome() } } }
+
+	/**
+	 * Puts the console into rest mode and ends the stream.
+	 * The message is queued by the library before we stop, it is delivered first.
+	 */
+	fun sleepConsoleAndQuit()
+	{
+		synchronized(lock) { nativeSession?.gotoBed() }
+		shutdown()
+	}
 
 	fun setLoginPin(pin: String)
 	{
