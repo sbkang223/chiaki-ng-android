@@ -118,8 +118,8 @@ class StreamActivity : AppCompatActivity()
 			showOverlay()
 		}
 		binding.sleepButton.setOnClickListener {
+			// the stream ends (and this screen closes) a moment later, once the console has been told
 			viewModel.session.sleepConsoleAndQuit()
-			finish()
 		}
 
 		binding.statsSwitch.isChecked = viewModel.preferences.statsOverlayEnabled

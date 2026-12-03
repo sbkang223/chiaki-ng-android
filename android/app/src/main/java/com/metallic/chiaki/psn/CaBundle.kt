@@ -32,8 +32,12 @@ object CaBundle
 			val file = File(context.noBackupFilesDir, "cacert.pem")
 			if(!file.exists() || System.currentTimeMillis() - file.lastModified() > MAX_AGE_MS)
 				write(file)
-			if(file.absolutePath != EXPECTED_PATH && file.canonicalPath != File(EXPECTED_PATH).canonicalPath)
-				Log.e(TAG, "CA bundle is at ${file.absolutePath}, but libcurl expects it at $EXPECTED_PATH")
+			if(file.canonicalPath != File(EXPECTED_PATH).canonicalPath)
+			{
+				// e.g. a secondary Android user: /data/user/N/... instead of user 0
+				Log.e(TAG, "CA bundle is at ${file.canonicalPath}, but libcurl expects it at $EXPECTED_PATH")
+				return
+			}
 			done = true
 		}
 		catch(e: Exception)
@@ -60,7 +64,8 @@ object CaBundle
 		}
 		if(count == 0)
 			throw IllegalStateException("no certificates found")
-		tmp.renameTo(file)
+		if(!tmp.renameTo(file))
+			throw java.io.IOException("could not move the CA bundle into place")
 		Log.i(TAG, "Wrote $count CA certificates")
 	}
 }

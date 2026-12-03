@@ -121,11 +121,11 @@
                 android:id="@+id/statsSwitch"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="420dp"
+                android:layout_marginStart="24dp"
                 android:text="@string/stream_stats_overlay"
                 android:textColor="@color/stream_text"
                 app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintStart_toEndOf="@id/touchpadOnlySwitch"
                 app:switchPadding="8dp" />
 
             <com.google.android.material.button.MaterialButtonToggleGroup

@@ -694,7 +694,7 @@ ctrl_failed:
 			session->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_DISCONNECTED;
 		session->quit_reason_str = strdup(session->stream_connection.remote_disconnect_reason);
 	}
-	else if(err == CHIAKI_ERR_TIMEOUT)
+	else if(session->stream_connection.connection_lost)
 	{
 		CHIAKI_LOGE(session->log, "StreamConnection lost: nothing received from the console");
 		session->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_TIMEOUT;

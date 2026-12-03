@@ -41,18 +41,19 @@ class PsnAccount private constructor(context: Context)
 	class AuthException(message: String, val unauthorized: Boolean): Exception(message)
 
 	private val file = File(context.noBackupFilesDir, "psn_account.json")
+	// `lock` only guards the fields below and is never held during network calls (the UI thread reads the state).
+	// `networkLock` serializes login/refresh.
 	private val lock = Any()
+	private val networkLock = Any()
 
 	private var accessToken: String? = null
 	private var refreshToken: String? = null
 	private var expiryMs = 0L
 	private var accountId: ByteArray? = null
 
-	init
-	{
-		CaBundle.setup(context)
-		load()
-	}
+	private val appContext = context
+
+	init { load() }
 
 	val isLoggedIn get() = synchronized(lock) { refreshToken != null && accountId != null }
 	val psnAccountId get() = synchronized(lock) { accountId }
@@ -125,20 +126,26 @@ class PsnAccount private constructor(context: Context)
 
 	private fun applyTokenResponse(o: JSONObject)
 	{
-		accessToken = o.getString("access_token")
-		refreshToken = o.getString("refresh_token")
-		expiryMs = System.currentTimeMillis() + o.getLong("expires_in") * 1000L
+		synchronized(lock) {
+			accessToken = o.getString("access_token")
+			refreshToken = o.getString("refresh_token")
+			expiryMs = System.currentTimeMillis() + o.getLong("expires_in") * 1000L
+		}
 	}
 
 	/** Completes the login with the `code` of the redirect URL. */
 	fun login(code: String)
 	{
-		synchronized(lock) {
+		synchronized(networkLock) {
+			CaBundle.setup(appContext)
 			applyTokenResponse(request(TOKEN_URL, "POST", "grant_type=authorization_code&code=$code&scope=$SCOPE&redirect_uri=$REDIRECT_PAGE&"))
-			val user = request("$TOKEN_URL/$accessToken", "GET", null)
+			val token = synchronized(lock) { accessToken }
+			val user = request("$TOKEN_URL/$token", "GET", null)
 			val userId = user.getString("user_id").toLong()
-			accountId = ByteArray(8) { i -> ((userId shr (8 * i)) and 0xff).toByte() } // little endian
-			save()
+			synchronized(lock) {
+				accountId = ByteArray(8) { i -> ((userId shr (8 * i)) and 0xff).toByte() } // little endian
+				save()
+			}
 		}
 	}
 
@@ -147,16 +154,20 @@ class PsnAccount private constructor(context: Context)
 	 */
 	fun validAccessToken(): String?
 	{
-		synchronized(lock) {
-			val refresh = refreshToken ?: return null
-			val token = accessToken
-			if(token != null && System.currentTimeMillis() + EXPIRY_MARGIN_MS < expiryMs)
+		synchronized(networkLock) {
+			CaBundle.setup(appContext) // also makes sure the native HTTPS code has its CA bundle before it is used
+			val (refresh, token, expiry) = synchronized(lock) { Triple(refreshToken, accessToken, expiryMs) }
+			if(refresh == null)
+				return null
+			if(token != null && System.currentTimeMillis() + EXPIRY_MARGIN_MS < expiry)
 				return token
 			try
 			{
 				applyTokenResponse(request(TOKEN_URL, "POST", "grant_type=refresh_token&refresh_token=$refresh&scope=$SCOPE&redirect_uri=$REDIRECT_PAGE&"))
-				save()
-				return accessToken
+				synchronized(lock) {
+					save()
+					return accessToken
+				}
 			}
 			catch(e: AuthException)
 			{

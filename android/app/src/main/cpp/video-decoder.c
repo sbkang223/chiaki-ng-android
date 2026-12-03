@@ -9,6 +9,7 @@
 #include <android/native_window_jni.h>
 
 #include <string.h>
+#include <time.h>
 
 #define INPUT_BUFFER_TIMEOUT_MS 10
 #define OUTPUT_BUFFER_TIMEOUT_US 50000
@@ -218,6 +219,16 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 			{
 				CHIAKI_LOGI(decoder->log, "Video Decoder Output Thread detected shutdown after reported error");
 				break;
+			}
+			if(status != AMEDIACODEC_INFO_TRY_AGAIN_LATER
+					&& status != AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED
+					&& status != AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED)
+			{
+				// The codec is in an error state. Don't spin on it: back off until the decoder is torn down
+				// (which happens when the surface goes away or the session ends).
+				CHIAKI_LOGE(decoder->log, "Video Decoder dequeueOutputBuffer failed (%d)", (int)status);
+				struct timespec ts = { 0, 50 * 1000 * 1000 };
+				nanosleep(&ts, NULL);
 			}
 		}
 	}

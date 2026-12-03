@@ -50,6 +50,7 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 		/** How long the stream is kept alive while the activity is not visible (home, screen off, ...). */
 		const val BACKGROUND_GRACE_MS = 30_000L
 
+		private const val REST_MODE_SEND_DELAY_MS = 600L
 		private const val RECONNECT_TOTAL_MS = 60_000L
 		private const val RP_IN_USE_TOTAL_MS = 45_000L
 		private const val RP_IN_USE_RETRY_MS = 5_000L
@@ -250,9 +251,12 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			return
 		}
 
-		val surface = surface
-		if(surface != null)
-			synchronized(lock) { if(gen == generation) nativeSession?.setSurface(surface) }
+		// Read the surface under the lock: surfaceDestroyed() clears it and releases the decoder under the same lock
+		synchronized(lock) {
+			val surface = surface
+			if(surface != null && gen == generation)
+				nativeSession?.setSurface(surface)
+		}
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -318,6 +322,9 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			QuitReason.PSN_REGIST_FAILED -> false
 			// Console is still releasing the previous session
 			QuitReason.SESSION_REQUEST_RP_IN_USE -> true
+			// The console ended the session on purpose (e.g. ended from its menu, or another client took over).
+			// Only keep going if we are already in the middle of recovering.
+			QuitReason.STREAM_CONNECTION_REMOTE_DISCONNECTED -> reconnectAttempt > 0
 			// Anything else only counts as a recoverable drop if it happened mid-stream or while already recovering
 			else -> connected || reconnectAttempt > 0
 		}
@@ -509,7 +516,12 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 	fun sleepConsoleAndQuit()
 	{
 		synchronized(lock) { nativeSession?.gotoBed() }
-		shutdown()
+		// The message is only queued. Keep the session up for a moment so the control connection can send it
+		// before it is stopped, then end the stream like a normal quit (the UI finishes on STOPPED).
+		mainHandler.postDelayed({
+			shutdown()
+			_state.value = StreamStateQuit(QuitReason(QuitReason.STOPPED), null)
+		}, REST_MODE_SEND_DELAY_MS)
 	}
 
 	fun setLoginPin(pin: String)
