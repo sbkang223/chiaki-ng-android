@@ -329,10 +329,11 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_run(ChiakiStreamConnectio
 		uint32_t recv_timeout_ms = session->connect_info.stream_recv_timeout_ms;
 		if(recv_timeout_ms)
 		{
-			uint32_t silent_ms = (uint32_t)chiaki_time_now_monotonic_ms() - stream_connection->takion.last_recv_ms;
-			if(silent_ms >= recv_timeout_ms)
+			uint32_t now_ms = (uint32_t)chiaki_time_now_monotonic_ms();
+			uint32_t last_recv_ms = stream_connection->takion.last_recv_ms;
+			if(chiaki_stream_connection_recv_timed_out(now_ms, last_recv_ms, recv_timeout_ms))
 			{
-				CHIAKI_LOGE(stream_connection->log, "StreamConnection received nothing for %u ms, considering the connection lost", (unsigned int)silent_ms);
+				CHIAKI_LOGE(stream_connection->log, "StreamConnection received nothing for %u ms, considering the connection lost", (unsigned int)(now_ms - last_recv_ms));
 				stream_connection->connection_lost = true;
 				break;
 			}

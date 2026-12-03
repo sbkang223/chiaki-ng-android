@@ -81,6 +81,20 @@ typedef struct chiaki_stream_connection_t
 	double measured_bitrate;
 } ChiakiStreamConnection;
 
+/**
+ * Whether nothing has been received for at least timeout_ms.
+ *
+ * @param now_ms,last_recv_ms truncated 32 bit monotonic millisecond timestamps (wraparound is handled)
+ * @param timeout_ms 0 disables the check; must be < 2^31
+ *
+ * last_recv_ms is written by the takion thread while now_ms is sampled by another one, so it can be a little
+ * newer than now_ms. That must count as "just received", not as a gap of almost 2^32 ms.
+ */
+static inline bool chiaki_stream_connection_recv_timed_out(uint32_t now_ms, uint32_t last_recv_ms, uint32_t timeout_ms)
+{
+	return timeout_ms && (int32_t)(now_ms - last_recv_ms) >= (int32_t)timeout_ms;
+}
+
 CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_init(ChiakiStreamConnection *stream_connection, ChiakiSession *session, double packet_loss_max);
 CHIAKI_EXPORT void chiaki_stream_connection_fini(ChiakiStreamConnection *stream_connection);
 
