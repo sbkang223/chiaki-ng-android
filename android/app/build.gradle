@@ -19,6 +19,23 @@ def chiakiVersionPatch = grepVersionComponent(rootCMakeListsContent, "CHIAKI_VER
 def chiakiVersion = "$chiakiVersionMajor.$chiakiVersionMinor.$chiakiVersionPatch"
 println("Determined Chiaki Version: $chiakiVersion")
 
+// Release builds are told their version by CI from the git tag (-PappVersionName=1.10.1-rc3). Everything else is a
+// local dev build. The app compares this name with the latest GitHub release to offer updates.
+def appVersionName = project.findProperty("appVersionName") ?: "$chiakiVersion-dev"
+// Must stay in sync with AppVersion.versionCode in the app: dev < rc1..rc98 < final, per major.minor.patch.
+static def appVersionCode(String name) {
+    def m = name =~ /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})(?:-rc(\d{1,2}))?(-dev)?$/
+    if(!m.find())
+        throw new GradleException("Invalid appVersionName '$name', expected 1.2.3, 1.2.3-rc4 or 1.2.3-dev")
+    def rc = m.group(4) ? m.group(4).toInteger() : null
+    def dev = m.group(5) != null
+    if((rc != null && (rc < 1 || rc > 98)) || (rc != null && dev))
+        throw new GradleException("Invalid appVersionName '$name'")
+    def slot = dev ? 0 : (rc != null ? rc : 99)
+    return m.group(1).toInteger() * 1000000 + m.group(2).toInteger() * 10000 + m.group(3).toInteger() * 100 + slot
+}
+println("App version: $appVersionName (${appVersionCode(appVersionName)})")
+
 android {
     namespace "com.metallic.chiaki"
     compileSdk 35
@@ -28,8 +45,8 @@ android {
         applicationId "com.metallic.chiaki"
         minSdk 24
         targetSdk 35
-        versionCode 12
-        versionName chiakiVersion
+        versionCode appVersionCode(appVersionName)
+        versionName appVersionName
         externalNativeBuild {
             cmake {
                 arguments "-DCHIAKI_ENABLE_TESTS=OFF",
@@ -54,6 +71,7 @@ android {
 
     buildFeatures {
         viewBinding true
+        buildConfig true
         prefab true
     }
 

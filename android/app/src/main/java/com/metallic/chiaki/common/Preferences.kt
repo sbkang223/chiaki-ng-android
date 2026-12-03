@@ -130,6 +130,20 @@ class Preferences(context: Context)
 	private val _bitrateAutoFlow by lazy { MutableStateFlow(bitrateAuto) }
 	val bitrateAutoFlow: StateFlow<Int> get() = _bitrateAutoFlow.asStateFlow()
 
+	val updateCheckEnabledKey get() = resources.getString(R.string.preferences_update_check_enabled_key)
+	/** Look for a newer release on GitHub when the app is opened */
+	var updateCheckEnabled
+		get() = sharedPreferences.getBoolean(updateCheckEnabledKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(updateCheckEnabledKey, value).apply() }
+
+	/** Not a setting: when the last check happened and which version the user chose to skip */
+	var updateLastCheckMs
+		get() = sharedPreferences.getLong("update_last_check_ms", 0L)
+		set(value) { sharedPreferences.edit().putLong("update_last_check_ms", value).apply() }
+	var updateSkippedVersion
+		get() = sharedPreferences.getString("update_skipped_version", null)
+		set(value) { sharedPreferences.edit().putString("update_skipped_version", value).apply() }
+
 	val backgroundGraceKey get() = resources.getString(R.string.preferences_background_grace_key)
 	/** How long a stream is kept while the app is in the background, in seconds */
 	var backgroundGraceSeconds

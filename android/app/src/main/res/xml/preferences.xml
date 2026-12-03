@@ -97,6 +97,16 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:key="category_update"
+        app:title="@string/preferences_category_title_update">
+        <SwitchPreferenceCompat
+            app:key="@string/preferences_update_check_enabled_key"
+            app:title="@string/preferences_update_check_enabled_title"
+            app:summary="@string/preferences_update_check_enabled_summary"
+            app:defaultValue="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:key="category_export"
         app:title="@string/preferences_category_title_export">
         <Preference

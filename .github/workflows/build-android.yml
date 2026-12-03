@@ -108,7 +108,17 @@ jobs:
 
       - name: Build release APK and AAB
         working-directory: android
-        run: ./gradlew assembleRelease bundleRelease --console=plain --no-daemon
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -e
+          args=""
+          if [ "$REF_TYPE" = "tag" ]; then
+            # tag android-v1.10.1-rc3 -> versionName 1.10.1-rc3: this is what the app compares with the latest release
+            args="-PappVersionName=${REF_NAME#android-v}"
+          fi
+          ./gradlew assembleRelease bundleRelease --console=plain --no-daemon $args
 
       - name: Collect and verify
         id: collect

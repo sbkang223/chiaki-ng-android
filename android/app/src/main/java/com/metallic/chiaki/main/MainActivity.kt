@@ -28,6 +28,7 @@ import com.metallic.chiaki.manualconsole.EditManualConsoleActivity
 import com.metallic.chiaki.regist.RegistActivity
 import com.metallic.chiaki.settings.SettingsActivity
 import com.metallic.chiaki.stream.StreamActivity
+import com.metallic.chiaki.update.UpdateUi
 
 class MainActivity : AppCompatActivity()
 {
@@ -60,6 +61,9 @@ class MainActivity : AppCompatActivity()
 		binding.registerLabelButton.setOnClickListener { showRegistration() }
 
 		setupBackNavigation()
+
+		if(savedInstanceState == null)
+			UpdateUi.autoCheck(this)
 
 		viewModel = ViewModelProvider(this, viewModelFactory { MainViewModel(getDatabase(this), Preferences(this), PsnAccount.get(this)) })
 			.get(MainViewModel::class.java)
@@ -149,6 +153,12 @@ class MainActivity : AppCompatActivity()
 		R.id.action_discover ->
 		{
 			viewModel.discoveryManager.active = !(viewModel.discoveryActive.value ?: false)
+			true
+		}
+
+		R.id.action_check_update ->
+		{
+			UpdateUi.check(this, manual = true)
 			true
 		}
 
