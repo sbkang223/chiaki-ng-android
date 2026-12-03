@@ -34,6 +34,8 @@
 #define EXPECT_TIMEOUT_MS 5000
 
 #define DISCONNECT_RESEND_INTERVAL_MS 30
+#define DISCONNECT_ACK_TIMEOUT_MS 2500
+#define DISCONNECT_ACK_POLL_MS 20
 #define HEARTBEAT_INTERVAL_MS 1000
 
 
@@ -55,7 +57,7 @@ static void stream_connection_takion_data_trigger_effects(ChiakiStreamConnection
 static ChiakiErrorCode stream_connection_send_big(ChiakiStreamConnection *stream_connection);
 static ChiakiErrorCode stream_connection_send_controller_connection(ChiakiStreamConnection *stream_connection);
 static ChiakiErrorCode stream_connection_enable_microphone(ChiakiStreamConnection *stream_connection);
-static ChiakiErrorCode stream_connection_send_disconnect(ChiakiStreamConnection *stream_connection);
+static ChiakiErrorCode stream_connection_send_disconnect(ChiakiStreamConnection *stream_connection, ChiakiSeqNum32 *seq_num);
 static void stream_connection_takion_data_idle(ChiakiStreamConnection *stream_connection, uint8_t *buf, size_t buf_size);
 static void stream_connection_takion_data_expect_bang(ChiakiStreamConnection *stream_connection, uint8_t *buf, size_t buf_size);
 static void stream_connection_takion_data_expect_streaminfo(ChiakiStreamConnection *stream_connection, uint8_t *buf, size_t buf_size);
@@ -355,16 +357,34 @@ disconnect:
 		free(stream_connection->streaminfo_early_buf);
 		stream_connection->streaminfo_early_buf = NULL;
 	}
-	stream_connection_send_disconnect(stream_connection);
+	ChiakiSeqNum32 disconnect_seq_num = 0;
+	bool disconnect_sent = stream_connection_send_disconnect(stream_connection, &disconnect_seq_num) == CHIAKI_ERR_SUCCESS;
 	if(!stream_connection->connection_lost)
 	{
-		// The disconnect message is a single unreliable datagram and takion is closed right
-		// after this, so optionally repeat it to make it likelier that the console releases the session.
+		// The disconnect message is a reliable data message, but takion is closed right after this, so it would
+		// never be re-sent when it gets lost (which happens on the internet, not on a LAN) and the console would keep
+		// the session alive. Optionally repeat it right away, then wait until the console acknowledged it.
 		for(uint8_t i = 0; i < session->connect_info.disconnect_resend_count; i++)
 		{
 			// releases state_mutex while waiting
 			chiaki_cond_timedwait(&stream_connection->state_cond, &stream_connection->state_mutex, DISCONNECT_RESEND_INTERVAL_MS);
-			stream_connection_send_disconnect(stream_connection);
+			disconnect_sent = stream_connection_send_disconnect(stream_connection, &disconnect_seq_num) == CHIAKI_ERR_SUCCESS;
+		}
+
+		if(disconnect_sent && stream_connection->should_stop)
+		{
+			uint64_t start_ms = chiaki_time_now_monotonic_ms();
+			while(!chiaki_takion_data_acked(&stream_connection->takion, disconnect_seq_num))
+			{
+				if(chiaki_time_now_monotonic_ms() - start_ms >= DISCONNECT_ACK_TIMEOUT_MS)
+				{
+					CHIAKI_LOGW(stream_connection->log, "StreamConnection Disconnect was not acknowledged in %u ms, closing anyway", (unsigned int)DISCONNECT_ACK_TIMEOUT_MS);
+					break;
+				}
+				// releases state_mutex while waiting. The takion thread keeps processing acks and the send
+				// buffer thread re-sends the message, both are independent of state_mutex.
+				chiaki_cond_timedwait(&stream_connection->state_cond, &stream_connection->state_mutex, DISCONNECT_ACK_POLL_MS);
+			}
 		}
 	}
 
@@ -1244,7 +1264,7 @@ static ChiakiErrorCode stream_connection_send_streaminfo_ack(ChiakiStreamConnect
 	return chiaki_takion_send_message_data(&stream_connection->takion, 1, 9, buf, buf_size, NULL);
 }
 
-static ChiakiErrorCode stream_connection_send_disconnect(ChiakiStreamConnection *stream_connection)
+static ChiakiErrorCode stream_connection_send_disconnect(ChiakiStreamConnection *stream_connection, ChiakiSeqNum32 *seq_num)
 {
 	tkproto_TakionMessage msg;
 	memset(&msg, 0, sizeof(msg));
@@ -1268,7 +1288,7 @@ static ChiakiErrorCode stream_connection_send_disconnect(ChiakiStreamConnection 
 	CHIAKI_LOGI(stream_connection->log, "StreamConnection sending Disconnect");
 
 	buf_size = stream.bytes_written;
-	ChiakiErrorCode err = chiaki_takion_send_message_data(&stream_connection->takion, 1, 1, buf, buf_size, NULL);
+	ChiakiErrorCode err = chiaki_takion_send_message_data(&stream_connection->takion, 1, 1, buf, buf_size, seq_num);
 
 	return err;
 }

@@ -188,6 +188,23 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_buffer_ack(ChiakiTakionSendBuff
 	return err;
 }
 
+CHIAKI_EXPORT bool chiaki_takion_send_buffer_contains(ChiakiTakionSendBuffer *send_buffer, ChiakiSeqNum32 seq_num)
+{
+	if(chiaki_mutex_lock(&send_buffer->mutex) != CHIAKI_ERR_SUCCESS)
+		return false;
+	bool found = false;
+	for(size_t i=0; i<send_buffer->packets_count; i++)
+	{
+		if(send_buffer->packets[i].seq_num == seq_num)
+		{
+			found = true;
+			break;
+		}
+	}
+	chiaki_mutex_unlock(&send_buffer->mutex);
+	return found;
+}
+
 static void takion_send_buffer_resend(ChiakiTakionSendBuffer *send_buffer);
 
 static bool takion_send_buffer_check_pred_packets(void *user)

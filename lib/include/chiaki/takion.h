@@ -244,6 +244,11 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_message_data(ChiakiTakion *taki
  *
  * @param optional pointer to write the sequence number of the sent packet to
  */
+/**
+ * @return whether the data message with this seq num (as returned by chiaki_takion_send_message_data()) has been
+ * acknowledged by the console. Also true once nothing can be acknowledged any more (send buffer gone).
+ */
+CHIAKI_EXPORT bool chiaki_takion_data_acked(ChiakiTakion *takion, ChiakiSeqNum32 seq_num);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_message_data_cont(ChiakiTakion *takion, uint8_t chunk_flags, uint16_t channel, uint8_t *buf, size_t buf_size, ChiakiSeqNum32 *seq_num);
 
 /**

@@ -660,6 +660,15 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_message_data(ChiakiTakion *taki
 	return err;
 }
 
+CHIAKI_EXPORT bool chiaki_takion_data_acked(ChiakiTakion *takion, ChiakiSeqNum32 seq_num)
+{
+	if(chiaki_mutex_lock(&takion->send_buffer_active_mutex) != CHIAKI_ERR_SUCCESS)
+		return true;
+	bool pending = takion->send_buffer_active && chiaki_takion_send_buffer_contains(&takion->send_buffer, seq_num);
+	chiaki_mutex_unlock(&takion->send_buffer_active_mutex);
+	return !pending;
+}
+
 CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_message_data_cont(ChiakiTakion *takion, uint8_t chunk_flags, uint16_t channel, uint8_t *buf, size_t buf_size, ChiakiSeqNum32 *seq_num)
 {
 	// TODO: can we make this more memory-efficient?

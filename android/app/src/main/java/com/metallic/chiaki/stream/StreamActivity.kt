@@ -28,6 +28,7 @@ import com.metallic.chiaki.common.ext.viewModelFactory
 import com.metallic.chiaki.databinding.ActivityStreamBinding
 import com.metallic.chiaki.lib.ConnectInfo
 import com.metallic.chiaki.lib.ConnectVideoProfile
+import com.metallic.chiaki.lib.ControllerState
 import com.metallic.chiaki.session.*
 import com.metallic.chiaki.touchcontrols.DefaultTouchControlsFragment
 import com.metallic.chiaki.touchcontrols.TouchControlsFragment
@@ -165,16 +166,23 @@ class StreamActivity : AppCompatActivity()
 		}
 	}
 
-	private var controlsJob: Job? = null
+	// There is more than one touch controls fragment (on-screen controls and touchpad only). Every one of them
+	// has to stay subscribed: cancelling the previous subscription when the next fragment attaches silently
+	// disabled the buttons and sticks. Their states are merged into one.
+	private val controlsJobs = mutableMapOf<Fragment, Job>()
+	private val controlsStates = mutableMapOf<Fragment, ControllerState>()
 
 	override fun onAttachFragment(fragment: Fragment)
 	{
 		super.onAttachFragment(fragment)
 		if(fragment is TouchControlsFragment)
 		{
-			controlsJob?.cancel()
-			controlsJob = fragment.controllerState
-				.onEach { viewModel.input.touchControllerState = it }
+			controlsJobs.remove(fragment)?.cancel()
+			controlsJobs[fragment] = fragment.controllerState
+				.onEach {
+					controlsStates[fragment] = it
+					viewModel.input.touchControllerState = controlsStates.values.reduce { a, b -> a or b }
+				}
 				.launchIn(lifecycleScope)
 			fragment.onScreenControlsEnabled = viewModel.onScreenControlsEnabled
 			if(fragment is TouchpadOnlyFragment)
@@ -236,7 +244,9 @@ class StreamActivity : AppCompatActivity()
 	override fun onDestroy()
 	{
 		super.onDestroy()
-		controlsJob?.cancel()
+		controlsJobs.values.forEach { it.cancel() }
+		controlsJobs.clear()
+		controlsStates.clear()
 	}
 
 	private fun reconnect()

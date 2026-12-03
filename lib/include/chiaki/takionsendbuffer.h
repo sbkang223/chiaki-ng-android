@@ -58,6 +58,11 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_buffer_push(ChiakiTakionSendBuf
  */
 CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_buffer_ack(ChiakiTakionSendBuffer *send_buffer, ChiakiSeqNum32 seq_num, ChiakiSeqNum32 *acked_seq_nums, size_t *acked_seq_nums_count);
 
+/**
+ * @return whether the packet with this seq num is still waiting for an acknowledgement (or being resent)
+ */
+CHIAKI_EXPORT bool chiaki_takion_send_buffer_contains(ChiakiTakionSendBuffer *send_buffer, ChiakiSeqNum32 seq_num);
+
 #ifdef __cplusplus
 }
 #endif
