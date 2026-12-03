@@ -164,6 +164,11 @@ typedef struct chiaki_takion_t
 	 */
 	bool send_buffer_active;
 	ChiakiMutex send_buffer_active_mutex;
+	/**
+	 * Truncated monotonic ms timestamp of the last datagram received. 32 bit so
+	 * unsynchronized reads from other threads are atomic; compare with unsigned subtraction.
+	 */
+	volatile uint32_t last_recv_ms;
 
 	ChiakiTakionCallback cb;
 	void *cb_user;

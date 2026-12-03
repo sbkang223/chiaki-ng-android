@@ -89,6 +89,17 @@ typedef struct chiaki_connect_info_t
 	uint8_t psn_account_id[CHIAKI_PSN_ACCOUNT_ID_SIZE];
 	double packet_loss_max;
 	bool enable_idr_on_fec_failure;
+	/**
+	 * If non-zero, end the stream with CHIAKI_QUIT_REASON_STREAM_CONNECTION_TIMEOUT when nothing
+	 * has been received from the console for this long (ms) or when the takion receive thread died.
+	 * 0 keeps the legacy behavior (wait forever).
+	 */
+	uint32_t stream_recv_timeout_ms;
+	/**
+	 * Number of additional times the client disconnect message is sent on teardown,
+	 * to make it more likely the console releases the session.
+	 */
+	uint8_t disconnect_resend_count;
 } ChiakiConnectInfo;
 
 
@@ -107,6 +118,7 @@ typedef enum {
 	CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_DISCONNECTED,
 	CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_SHUTDOWN, // like REMOTE_DISCONNECTED, but because the server shut down
 	CHIAKI_QUIT_REASON_PSN_REGIST_FAILED,
+	CHIAKI_QUIT_REASON_STREAM_CONNECTION_TIMEOUT, // nothing received from the console for too long
 } ChiakiQuitReason;
 
 CHIAKI_EXPORT const char *chiaki_quit_reason_string(ChiakiQuitReason reason);
@@ -227,6 +239,8 @@ typedef struct chiaki_session_t
 		bool enable_dualsense;
 		uint8_t psn_account_id[CHIAKI_PSN_ACCOUNT_ID_SIZE];
 		bool enable_idr_on_fec_failure;
+		uint32_t stream_recv_timeout_ms;
+		uint8_t disconnect_resend_count;
 	} connect_info;
 
 	ChiakiTarget target;

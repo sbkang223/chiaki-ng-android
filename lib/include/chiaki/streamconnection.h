@@ -75,6 +75,7 @@ typedef struct chiaki_stream_connection_t
 	bool state_failed;
 	bool should_stop;
 	bool remote_disconnected;
+	bool connection_lost; // stream timed out or takion thread died (only if stream_recv_timeout_ms is set)
 	char *remote_disconnect_reason;
 
 	double measured_bitrate;

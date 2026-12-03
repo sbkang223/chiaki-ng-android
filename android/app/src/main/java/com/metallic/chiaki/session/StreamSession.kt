@@ -2,13 +2,20 @@
 
 package com.metallic.chiaki.session
 
-import android.graphics.SurfaceTexture
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.*
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.metallic.chiaki.common.LogManager
 import com.metallic.chiaki.lib.*
+import java.util.concurrent.Executors
 
 sealed class StreamState
 object StreamStateIdle: StreamState()
@@ -17,81 +24,390 @@ object StreamStateConnected: StreamState()
 data class StreamStateCreateError(val error: CreateError): StreamState()
 data class StreamStateQuit(val reason: QuitReason, val reasonString: String?): StreamState()
 data class StreamStateLoginPinRequest(val pinIncorrect: Boolean): StreamState()
+/** The connection was lost (or could not be established while recovering) and a new attempt is scheduled. */
+data class StreamStateReconnecting(val attempt: Int, val reason: QuitReason?): StreamState()
 
-class StreamSession(val connectInfo: ConnectInfo, val logManager: LogManager, val logVerbose: Boolean, val input: StreamInput)
+/**
+ * Owns the native session of a stream.
+ *
+ * Everything that can block (creating, stopping, joining and freeing the native session) runs on a
+ * single dedicated thread shared by the whole process. Because it is a single thread, a new session is
+ * never created before the previous one has been completely torn down, which is what used to leave
+ * the console in a state where reconnecting was impossible.
+ *
+ * Every session start/stop bumps [generation]. Events of an older generation are dropped, so a late
+ * QUIT event of a session we stopped ourselves can never be mistaken for a quit of the current one.
+ */
+class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManager: LogManager, val logVerbose: Boolean, val input: StreamInput)
 {
-	var session: Session? = null
-		private set
+	companion object
+	{
+		private const val TAG = "StreamSession"
+
+		/** How long the stream is kept alive while the activity is not visible (home, screen off, ...). */
+		const val BACKGROUND_GRACE_MS = 30_000L
+
+		private const val RECONNECT_TOTAL_MS = 60_000L
+		private const val RP_IN_USE_TOTAL_MS = 45_000L
+		private const val RP_IN_USE_RETRY_MS = 5_000L
+		private const val RECONNECT_FIRST_DELAY_MS = 1_000L
+		private const val RECONNECT_MAX_DELAY_MS = 8_000L
+
+		private val executor = Executors.newSingleThreadExecutor { r ->
+			Thread(r, "chiaki-session").also { it.isDaemon = true }
+		}
+	}
+
+	private val appContext = context.applicationContext
+	private val mainHandler = Handler(Looper.getMainLooper())
+
+	private val lock = Any()
+	private var generation = 0 // guarded by lock
+	private var active = false // guarded by lock: a session exists or is being created for the current generation
+	private var nativeSession: Session? = null // guarded by lock
 
 	private val _state = MutableLiveData<StreamState>(StreamStateIdle)
 	val state: LiveData<StreamState> get() = _state
 	private val _rumbleState = MutableLiveData<RumbleEvent>(RumbleEvent(0U, 0U))
 	val rumbleState: LiveData<RumbleEvent> get() = _rumbleState
 
-	private var surfaceTexture: SurfaceTexture? = null
-	private var surface: Surface? = null
+	@Volatile private var surface: Surface? = null
+
+	private var connected = false // main thread
+	private var reconnectAttempt = 0 // main thread; > 0 while recovering
+	private var reconnectStartMs = 0L // main thread
+	private var reconnectRunnable: Runnable? = null // main thread
+
+	private var wifiLock: WifiManager.WifiLock? = null
+	private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
 	init
 	{
 		input.controllerStateChangedCallback = {
-			session?.setControllerState(it)
+			// native calls happen under the lock so the session can't be freed underneath them
+			synchronized(lock) { nativeSession?.setControllerState(it) }
 		}
 	}
 
-	fun shutdown()
-	{
-		session?.stop()
-		session?.dispose()
-		session = null
-		_state.value = StreamStateIdle
-		//surfaceTexture?.release()
-	}
+	// ---------------------------------------------------------------------------------------------
+	// Lifecycle (main thread)
+	// ---------------------------------------------------------------------------------------------
 
-	fun pause()
-	{
+	private val backgroundTimeout = Runnable {
+		Log.i(TAG, "Background grace period elapsed, closing stream")
 		shutdown()
 	}
 
+	/** Starts the stream if it is not running yet. Also cancels a pending background shutdown. */
 	fun resume()
 	{
-		if(session != null)
-			return
-		try
-		{
-			val session = Session(connectInfo, logManager.createNewFile().file.absolutePath, logVerbose)
+		mainHandler.removeCallbacks(backgroundTimeout)
+		startSession()
+	}
+
+	/** Called when the UI is no longer visible. The stream stays alive for [BACKGROUND_GRACE_MS]. */
+	fun enterBackground()
+	{
+		mainHandler.removeCallbacks(backgroundTimeout)
+		if(synchronized(lock) { active })
+			mainHandler.postDelayed(backgroundTimeout, BACKGROUND_GRACE_MS)
+	}
+
+	/** Stops everything immediately. Never blocks: the native teardown runs on the session thread. */
+	fun shutdown()
+	{
+		mainHandler.removeCallbacks(backgroundTimeout)
+		cancelReconnect()
+		reconnectAttempt = 0
+		connected = false
+		stopMonitoring()
+		teardown()
+		_state.value = StreamStateIdle
+	}
+
+	fun pause() = enterBackground()
+
+	private fun startSession()
+	{
+		val gen: Int
+		synchronized(lock) {
+			if(active)
+				return
+			active = true
+			gen = ++generation
+		}
+		connected = false
+		if(reconnectAttempt == 0)
 			_state.value = StreamStateConnecting
-			session.eventCallback = this::eventCallback
-			session.start()
-			val surface = surface
-			if(surface != null)
-				session.setSurface(surface)
-			this.session = session
+		startMonitoring()
+		executor.execute { startNative(gen) }
+	}
+
+	/** Detaches the current native session and schedules its teardown. */
+	private fun teardown()
+	{
+		val s: Session?
+		synchronized(lock) {
+			generation++
+			active = false
+			s = nativeSession
+			nativeSession = null
+		}
+		if(s != null)
+			executor.execute {
+				s.stop()
+				s.dispose()
+			}
+	}
+
+	private fun startNative(gen: Int)
+	{
+		synchronized(lock) { if(gen != generation) return }
+
+		val s = try
+		{
+			Session(connectInfo, logManager.createNewFile().file.absolutePath, logVerbose)
 		}
 		catch(e: CreateError)
 		{
-			_state.value = StreamStateCreateError(e)
+			postState(gen, StreamStateCreateError(e))
+			return
+		}
+
+		s.eventCallback = { handleEvent(gen, it) }
+
+		val keep = synchronized(lock) {
+			if(gen == generation)
+			{
+				nativeSession = s
+				true
+			}
+			else
+				false
+		}
+		if(!keep)
+		{
+			s.dispose()
+			return
+		}
+
+		val startResult = s.start()
+		if(!startResult.isSuccess)
+		{
+			Log.e(TAG, "Failed to start session: $startResult")
+			postState(gen, StreamStateCreateError(CreateError(startResult)))
+			return
+		}
+
+		val surface = surface
+		if(surface != null)
+			synchronized(lock) { if(gen == generation) nativeSession?.setSurface(surface) }
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Events (any thread -> main thread)
+	// ---------------------------------------------------------------------------------------------
+
+	private fun postState(gen: Int, state: StreamState)
+	{
+		mainHandler.post {
+			if(synchronized(lock) { gen == generation })
+				onStateFromSession(state)
 		}
 	}
 
-	private fun eventCallback(event: Event)
+	private fun handleEvent(gen: Int, event: Event)
 	{
+		if(synchronized(lock) { gen != generation })
+			return
 		when(event)
 		{
-			is ConnectedEvent -> _state.postValue(StreamStateConnected)
-			is QuitEvent -> _state.postValue(
-				StreamStateQuit(
-					event.reason,
-					event.reasonString
-				)
-			)
-			is LoginPinRequestEvent -> _state.postValue(
-				StreamStateLoginPinRequest(
-					event.pinIncorrect
-				)
-			)
+			is ConnectedEvent -> postState(gen, StreamStateConnected)
+			is QuitEvent -> postState(gen, StreamStateQuit(event.reason, event.reasonString))
+			is LoginPinRequestEvent -> postState(gen, StreamStateLoginPinRequest(event.pinIncorrect))
 			is RumbleEvent -> _rumbleState.postValue(event)
 		}
 	}
+
+	/** Main thread, only for the current generation. */
+	private fun onStateFromSession(state: StreamState)
+	{
+		when(state)
+		{
+			is StreamStateConnected ->
+			{
+				connected = true
+				reconnectAttempt = 0
+				_state.value = state
+			}
+			is StreamStateQuit ->
+			{
+				if(!tryScheduleReconnect(state.reason))
+				{
+					stopMonitoring()
+					_state.value = state
+				}
+			}
+			else -> _state.value = state
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Automatic reconnect
+	// ---------------------------------------------------------------------------------------------
+
+	private fun shouldRetry(reason: QuitReason): Boolean
+	{
+		if(!reason.isError)
+			return false
+		return when(reason.value)
+		{
+			QuitReason.SESSION_REQUEST_RP_VERSION_MISMATCH,
+			QuitReason.PSN_REGIST_FAILED -> false
+			// Console is still releasing the previous session
+			QuitReason.SESSION_REQUEST_RP_IN_USE -> true
+			// Anything else only counts as a recoverable drop if it happened mid-stream or while already recovering
+			else -> connected || reconnectAttempt > 0
+		}
+	}
+
+	private fun tryScheduleReconnect(reason: QuitReason): Boolean
+	{
+		if(!shouldRetry(reason))
+			return false
+
+		val now = android.os.SystemClock.elapsedRealtime()
+		if(reconnectAttempt == 0)
+			reconnectStartMs = now
+		val inUse = reason.value == QuitReason.SESSION_REQUEST_RP_IN_USE
+		val budget = if(inUse) RP_IN_USE_TOTAL_MS else RECONNECT_TOTAL_MS
+		if(now - reconnectStartMs > budget)
+		{
+			Log.w(TAG, "Giving up reconnecting after ${now - reconnectStartMs} ms")
+			reconnectAttempt = 0
+			return false
+		}
+
+		reconnectAttempt++
+		connected = false
+		val delay = if(inUse) RP_IN_USE_RETRY_MS
+			else minOf(RECONNECT_MAX_DELAY_MS, RECONNECT_FIRST_DELAY_MS shl minOf(reconnectAttempt - 1, 3))
+		Log.i(TAG, "Connection lost (${reason}), reconnect attempt $reconnectAttempt in $delay ms")
+		scheduleReconnect(delay, reason)
+		return true
+	}
+
+	private fun scheduleReconnect(delayMs: Long, reason: QuitReason?)
+	{
+		teardown() // the old native session is torn down before any new one is created
+		_state.value = StreamStateReconnecting(reconnectAttempt, reason)
+		cancelReconnect()
+		val r = Runnable {
+			reconnectRunnable = null
+			startSession()
+		}
+		reconnectRunnable = r
+		mainHandler.postDelayed(r, delayMs)
+	}
+
+	private fun cancelReconnect()
+	{
+		reconnectRunnable?.let { mainHandler.removeCallbacks(it) }
+		reconnectRunnable = null
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Network monitoring + Wi-Fi lock
+	// ---------------------------------------------------------------------------------------------
+
+	private fun startMonitoring()
+	{
+		if(wifiLock == null)
+		{
+			try
+			{
+				val wm = appContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+				val mode = if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+					WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+				else
+					@Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF
+				wifiLock = wm?.createWifiLock(mode, "chiaki:stream")?.also {
+					it.setReferenceCounted(false)
+					it.acquire()
+				}
+			}
+			catch(e: Exception)
+			{
+				Log.w(TAG, "Failed to acquire Wi-Fi lock", e)
+			}
+		}
+
+		if(networkCallback == null)
+		{
+			val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+			val cb = object: ConnectivityManager.NetworkCallback()
+			{
+				override fun onLost(network: Network)
+				{
+					mainHandler.post { onNetworkLost() }
+				}
+
+				override fun onAvailable(network: Network)
+				{
+					mainHandler.post { onNetworkAvailable() }
+				}
+			}
+			try
+			{
+				cm.registerDefaultNetworkCallback(cb)
+				networkCallback = cb
+			}
+			catch(e: Exception)
+			{
+				Log.w(TAG, "Failed to register network callback", e)
+			}
+		}
+	}
+
+	private fun stopMonitoring()
+	{
+		wifiLock?.let { if(it.isHeld) it.release() }
+		wifiLock = null
+		networkCallback?.let {
+			try
+			{
+				(appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.unregisterNetworkCallback(it)
+			}
+			catch(e: Exception) {}
+		}
+		networkCallback = null
+	}
+
+	private fun onNetworkLost()
+	{
+		val wasActive = synchronized(lock) { active }
+		if(!wasActive || !connected)
+			return
+		// Don't wait for the native timeout: the stream is certainly dead.
+		Log.i(TAG, "Default network lost while streaming")
+		val reason = QuitReason(QuitReason.STREAM_CONNECTION_TIMEOUT)
+		reconnectStartMs = android.os.SystemClock.elapsedRealtime()
+		reconnectAttempt = 1
+		connected = false
+		scheduleReconnect(RECONNECT_FIRST_DELAY_MS, reason)
+	}
+
+	private fun onNetworkAvailable()
+	{
+		// A network came back while we were waiting for the next attempt: don't wait any longer
+		val pending = reconnectRunnable ?: return
+		mainHandler.removeCallbacks(pending)
+		mainHandler.postDelayed(pending, 500)
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Surface / input
+	// ---------------------------------------------------------------------------------------------
 
 	fun attachToSurfaceView(surfaceView: SurfaceView)
 	{
@@ -101,47 +417,29 @@ class StreamSession(val connectInfo: ConnectInfo, val logManager: LogManager, va
 			override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int)
 			{
 				val surface = holder.surface
+				val hadSurface = this@StreamSession.surface != null
 				this@StreamSession.surface = surface
-				session?.setSurface(surface)
+				synchronized(lock) {
+					nativeSession?.let {
+						it.setSurface(surface)
+						// A fresh decoder can only start at a keyframe
+						if(!hadSurface && connected)
+							it.requestIdr()
+					}
+				}
 			}
 
 			override fun surfaceDestroyed(holder: SurfaceHolder)
 			{
+				// The decoder must have let go of the surface before this returns
 				this@StreamSession.surface = null
-				session?.setSurface(null)
+				synchronized(lock) { nativeSession?.setSurface(null) }
 			}
 		})
 	}
 
-	fun attachToTextureView(textureView: TextureView)
-	{
-		textureView.surfaceTextureListener = object: TextureView.SurfaceTextureListener {
-			override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int)
-			{
-				if(surfaceTexture != null)
-					return
-				surfaceTexture = surface
-				this@StreamSession.surface = Surface(surfaceTexture)
-				session?.setSurface(Surface(surface))
-			}
-
-			override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean
-			{
-				// return false if we want to keep the surface texture
-				return surfaceTexture == null
-			}
-
-			override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) { }
-			override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
-		}
-
-		val surfaceTexture = surfaceTexture
-		if(surfaceTexture != null)
-			textureView.setSurfaceTexture(surfaceTexture)
-	}
-
 	fun setLoginPin(pin: String)
 	{
-		session?.setLoginPin(pin)
+		synchronized(lock) { nativeSession?.setLoginPin(pin) }
 	}
 }

@@ -11,6 +11,7 @@
 #include <string.h>
 
 #define INPUT_BUFFER_TIMEOUT_MS 10
+#define OUTPUT_BUFFER_TIMEOUT_US 50000
 
 static void *android_chiaki_video_decoder_output_thread_func(void *user);
 
@@ -26,34 +27,32 @@ ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *dec
 	return chiaki_mutex_init(&decoder->codec_mutex, false);
 }
 
-static void kill_decoder(AndroidChiakiVideoDecoder *decoder)
+// Must be called with codec_mutex held; returns with codec_mutex held.
+static void kill_decoder_locked(AndroidChiakiVideoDecoder *decoder)
 {
-	chiaki_mutex_lock(&decoder->codec_mutex);
 	decoder->shutdown_output = true;
-	ssize_t codec_buf_index = AMediaCodec_dequeueInputBuffer(decoder->codec, 1000);
-	if(codec_buf_index >= 0)
-	{
-		CHIAKI_LOGI(decoder->log, "Video Decoder sending EOS buffer");
-		AMediaCodec_queueInputBuffer(decoder->codec, (size_t)codec_buf_index, 0, 0, decoder->timestamp_cur++, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
-		AMediaCodec_stop(decoder->codec);
-		chiaki_mutex_unlock(&decoder->codec_mutex);
-		chiaki_thread_join(&decoder->output_thread, NULL);
-	}
-	else
-	{
-		CHIAKI_LOGE(decoder->log, "Failed to get input buffer for shutting down Video Decoder!");
-		AMediaCodec_stop(decoder->codec);
-		chiaki_mutex_unlock(&decoder->codec_mutex);
-	}
+	// stop() makes a pending dequeueOutputBuffer() return, and the output thread polls with
+	// a finite timeout, so the join below is always bounded.
+	AMediaCodec_stop(decoder->codec);
+	chiaki_mutex_unlock(&decoder->codec_mutex);
+	chiaki_thread_join(&decoder->output_thread, NULL);
+	chiaki_mutex_lock(&decoder->codec_mutex);
 	AMediaCodec_delete(decoder->codec);
 	decoder->codec = NULL;
+	if(decoder->window)
+	{
+		ANativeWindow_release(decoder->window);
+		decoder->window = NULL;
+	}
 	decoder->shutdown_output = false;
 }
 
 void android_chiaki_video_decoder_fini(AndroidChiakiVideoDecoder *decoder)
 {
+	chiaki_mutex_lock(&decoder->codec_mutex);
 	if(decoder->codec)
-		kill_decoder(decoder);
+		kill_decoder_locked(decoder);
+	chiaki_mutex_unlock(&decoder->codec_mutex);
 	chiaki_mutex_fini(&decoder->codec_mutex);
 }
 
@@ -65,9 +64,10 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 	{
 		if(decoder->codec)
 		{
-			kill_decoder(decoder);
+			kill_decoder_locked(decoder);
 			CHIAKI_LOGI(decoder->log, "Decoder shut down after surface was removed");
 		}
+		chiaki_mutex_unlock(&decoder->codec_mutex);
 		return;
 	}
 
@@ -86,6 +86,7 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 	}
 
 	decoder->window = ANativeWindow_fromSurface(env, surface);
+	decoder->shutdown_output = false;
 
 	const char *mime = chiaki_codec_is_h265(decoder->target_codec) ? "video/hevc" : "video/avc";
 	CHIAKI_LOGI(decoder->log, "Initializing decoder with mime %s", mime);
@@ -145,9 +146,9 @@ bool android_chiaki_video_decoder_video_sample(uint8_t *buf, size_t buf_size, in
 	AndroidChiakiVideoDecoder *decoder = user;
 	chiaki_mutex_lock(&decoder->codec_mutex);
 
-	if(!decoder->codec)
+	if(!decoder->codec || decoder->shutdown_output)
 	{
-		CHIAKI_LOGE(decoder->log, "Received video data, but decoder is not initialized!");
+		// no surface (e.g. app in background) or decoder being torn down: drop silently
 		goto beach;
 	}
 
@@ -192,7 +193,7 @@ static void *android_chiaki_video_decoder_output_thread_func(void *user)
 	while(1)
 	{
 		AMediaCodecBufferInfo info;
-		ssize_t status = AMediaCodec_dequeueOutputBuffer(decoder->codec, &info, -1);
+		ssize_t status = AMediaCodec_dequeueOutputBuffer(decoder->codec, &info, OUTPUT_BUFFER_TIMEOUT_US);
 		if(status >= 0)
 		{
 			AMediaCodec_releaseOutputBuffer(decoder->codec, (size_t)status, info.size != 0);

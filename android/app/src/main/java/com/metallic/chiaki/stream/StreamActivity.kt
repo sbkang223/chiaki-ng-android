@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.os.*
 import android.view.*
 import android.widget.EditText
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
@@ -76,6 +77,8 @@ class StreamActivity : AppCompatActivity()
 		setContentView(binding.root)
 
 		WindowCompat.setDecorFitsSystemWindows(window, false)
+		if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+			window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
 		insetsController = WindowCompat.getInsetsController(window, window.decorView)
 		insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 
@@ -163,7 +166,19 @@ class StreamActivity : AppCompatActivity()
 	override fun onPause()
 	{
 		super.onPause()
-		viewModel.session.pause()
+		// Back button / finish(): tear down right away. Otherwise (home, screen off, folding) keep the
+		// stream for a grace period, see onStop().
+		if(isFinishing)
+			viewModel.session.shutdown()
+	}
+
+	override fun onStop()
+	{
+		super.onStop()
+		if(isFinishing)
+			viewModel.session.shutdown()
+		else
+			viewModel.session.enterBackground()
 	}
 
 	override fun onDestroy()
@@ -174,6 +189,7 @@ class StreamActivity : AppCompatActivity()
 
 	private fun reconnect()
 	{
+		dialogContents = null
 		viewModel.session.shutdown()
 		viewModel.session.resume()
 	}
@@ -232,7 +248,9 @@ class StreamActivity : AppCompatActivity()
 
 	private fun stateChanged(state: StreamState)
 	{
-		binding.progressBar.visibility = if(state == StreamStateConnecting) View.VISIBLE else View.GONE
+		binding.progressBar.visibility = if(state == StreamStateConnecting || state is StreamStateReconnecting) View.VISIBLE else View.GONE
+		if(state is StreamStateReconnecting)
+			Toast.makeText(this, getString(R.string.stream_reconnecting, state.attempt), Toast.LENGTH_SHORT).show()
 
 		when(state)
 		{

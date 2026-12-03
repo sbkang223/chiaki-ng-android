@@ -93,6 +93,7 @@ private class ChiakiNative
 		@JvmStatic external fun sessionSetSurface(ptr: Long, surface: Surface?)
 		@JvmStatic external fun sessionSetControllerState(ptr: Long, controllerState: ControllerState)
 		@JvmStatic external fun sessionSetLoginPin(ptr: Long, pin: String)
+		@JvmStatic external fun sessionRequestIdr(ptr: Long)
 		@JvmStatic external fun discoveryServiceCreate(result: CreateResult, options: DiscoveryServiceOptions, javaService: DiscoveryService)
 		@JvmStatic external fun discoveryServiceFree(ptr: Long)
 		@JvmStatic external fun discoveryServiceWakeup(ptr: Long, host: String, userCredential: Long, ps5: Boolean)
@@ -307,6 +308,18 @@ data class ControllerState constructor(
 
 class QuitReason(val value: Int)
 {
+	companion object
+	{
+		// Must match ChiakiQuitReason in lib/include/chiaki/session.h
+		const val STOPPED = 1
+		const val SESSION_REQUEST_CONNECTION_REFUSED = 3
+		const val SESSION_REQUEST_RP_IN_USE = 4
+		const val SESSION_REQUEST_RP_VERSION_MISMATCH = 6
+		const val STREAM_CONNECTION_REMOTE_SHUTDOWN = 12
+		const val PSN_REGIST_FAILED = 13
+		const val STREAM_CONNECTION_TIMEOUT = 14
+	}
+
 	override fun toString() = ChiakiNative.quitReasonToString(value)
 
 	val isError = ChiakiNative.quitReasonIsError(value)
@@ -328,6 +341,7 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 	}
 
 	private var nativePtr: Long
+	private var started = false
 	var eventCallback: ((event: Event) -> Unit)? = null
 
 	init
@@ -340,16 +354,30 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 		nativePtr = result.ptr
 	}
 
-	fun start() = ErrorCode(ChiakiNative.sessionStart(nativePtr))
+	fun start(): ErrorCode
+	{
+		val r = ErrorCode(ChiakiNative.sessionStart(nativePtr))
+		started = r.isSuccess
+		return r
+	}
+
 	fun stop() = ErrorCode(ChiakiNative.sessionStop(nativePtr))
 
+	/** Blocks until the native session thread has finished. Never call from the main thread. */
 	fun dispose()
 	{
 		if(nativePtr == 0L)
 			return
-		ChiakiNative.sessionJoin(nativePtr)
+		if(started)
+			ChiakiNative.sessionJoin(nativePtr)
 		ChiakiNative.sessionFree(nativePtr)
 		nativePtr = 0L
+	}
+
+	fun requestIdr()
+	{
+		if(nativePtr != 0L)
+			ChiakiNative.sessionRequestIdr(nativePtr)
 	}
 
 	private fun event(event: Event)

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #define INPUT_BUFFER_TIMEOUT_MS 10
+#define OUTPUT_BUFFER_TIMEOUT_US 50000
 
 static void *android_chiaki_audio_decoder_output_thread_func(void *user);
 static void android_chiaki_audio_decoder_header(ChiakiAudioHeader *header, void *user);
@@ -21,6 +22,7 @@ ChiakiErrorCode android_chiaki_audio_decoder_init(AndroidChiakiAudioDecoder *dec
 	memset(&decoder->audio_header, 0, sizeof(decoder->audio_header));
 	decoder->codec = NULL;
 	decoder->timestamp_cur = 0;
+	decoder->shutdown_output = false;
 
 	decoder->cb_user = NULL;
 	decoder->settings_cb = NULL;
@@ -31,25 +33,26 @@ ChiakiErrorCode android_chiaki_audio_decoder_init(AndroidChiakiAudioDecoder *dec
 
 void android_chiaki_audio_decoder_shutdown_codec(AndroidChiakiAudioDecoder *decoder)
 {
+	// codec_mutex is recursive and may already be held by the caller (header callback).
+	// The output thread never takes it, so joining while holding it is fine.
 	chiaki_mutex_lock(&decoder->codec_mutex);
-	ssize_t codec_buf_index = AMediaCodec_dequeueInputBuffer(decoder->codec, -1);
-	if(codec_buf_index >= 0)
+	if(decoder->codec)
 	{
-		CHIAKI_LOGI(decoder->log, "Audio Decoder sending EOS buffer");
-		AMediaCodec_queueInputBuffer(decoder->codec, (size_t)codec_buf_index, 0, 0, decoder->timestamp_cur++, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+		decoder->shutdown_output = true;
+		// stop() unblocks a pending dequeueOutputBuffer(); the output thread also polls
+		// with a finite timeout, so the join below is always bounded.
+		AMediaCodec_stop(decoder->codec);
+		chiaki_thread_join(&decoder->output_thread, NULL);
+		AMediaCodec_delete(decoder->codec);
+		decoder->codec = NULL;
+		decoder->shutdown_output = false;
 	}
-	else
-		CHIAKI_LOGE(decoder->log, "Failed to get input buffer for shutting down Audio Decoder!");
 	chiaki_mutex_unlock(&decoder->codec_mutex);
-	chiaki_thread_join(&decoder->output_thread, NULL);
-	AMediaCodec_delete(decoder->codec);
-	decoder->codec = NULL;
 }
 
 void android_chiaki_audio_decoder_fini(AndroidChiakiAudioDecoder *decoder)
 {
-	if(decoder->codec)
-		android_chiaki_audio_decoder_shutdown_codec(decoder);
+	android_chiaki_audio_decoder_shutdown_codec(decoder);
 	chiaki_mutex_fini(&decoder->codec_mutex);
 }
 
@@ -64,10 +67,10 @@ static void *android_chiaki_audio_decoder_output_thread_func(void *user)
 {
 	AndroidChiakiAudioDecoder *decoder = user;
 
-	while(1)
+	while(!decoder->shutdown_output)
 	{
 		AMediaCodecBufferInfo info;
-		ssize_t codec_buf_index = AMediaCodec_dequeueOutputBuffer(decoder->codec, &info, -1);
+		ssize_t codec_buf_index = AMediaCodec_dequeueOutputBuffer(decoder->codec, &info, OUTPUT_BUFFER_TIMEOUT_US);
 		if(codec_buf_index >= 0)
 		{
 			if(decoder->settings_cb)
@@ -84,6 +87,14 @@ static void *android_chiaki_audio_decoder_output_thread_func(void *user)
 				CHIAKI_LOGI(decoder->log, "AMediaCodec for Audio Decoder reported EOS");
 				break;
 			}
+		}
+		else if(codec_buf_index != AMEDIACODEC_INFO_TRY_AGAIN_LATER
+				&& codec_buf_index != AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED
+				&& codec_buf_index != AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED)
+		{
+			// codec error or stopped: never spin
+			CHIAKI_LOGE(decoder->log, "Audio Decoder dequeueOutputBuffer failed (%d), output thread exiting", (int)codec_buf_index);
+			break;
 		}
 	}
 
@@ -118,17 +129,26 @@ static void android_chiaki_audio_decoder_header(ChiakiAudioHeader *header, void 
 	AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_SAMPLE_RATE, header->rate);
 	// AMediaFormat_setInt32(format, AMEDIAFORMAT_KEY_PCM_ENCODING)
 
-	AMediaCodec_configure(decoder->codec, format, NULL, NULL, 0); // TODO: check result
-	AMediaCodec_start(decoder->codec); // TODO: check result
-
+	media_status_t status = AMediaCodec_configure(decoder->codec, format, NULL, NULL, 0);
+	if(status == AMEDIA_OK)
+		status = AMediaCodec_start(decoder->codec);
 	AMediaFormat_delete(format);
+	if(status != AMEDIA_OK)
+	{
+		CHIAKI_LOGE(decoder->log, "Failed to configure/start audio AMediaCodec: %d", (int)status);
+		AMediaCodec_delete(decoder->codec);
+		decoder->codec = NULL;
+		goto beach;
+	}
 
 	ChiakiErrorCode err = chiaki_thread_create(&decoder->output_thread, android_chiaki_audio_decoder_output_thread_func, decoder);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		CHIAKI_LOGE(decoder->log, "Failed to create output thread for AMediaCodec");
+		AMediaCodec_stop(decoder->codec);
 		AMediaCodec_delete(decoder->codec);
 		decoder->codec = NULL;
+		goto beach;
 	}
 
 	uint8_t opus_id_head[0x13];
@@ -183,7 +203,7 @@ static void android_chiaki_audio_decoder_frame(uint8_t *buf, size_t buf_size, vo
 		if(codec_buf_index < 0)
 		{
 			CHIAKI_LOGE(decoder->log, "Failed to get input audio buffer");
-			return;
+			goto beach;
 		}
 
 		size_t codec_buf_size;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
 #include <jni.h>
+#include <pthread.h>
 
 #include <android/log.h>
 
@@ -74,6 +75,15 @@ static jobject get_kotlin_global_object(JNIEnv *env, const char *id)
 
 static ChiakiLog global_log;
 JavaVM *global_vm;
+static pthread_key_t detach_thread_key;
+
+// Threads that the event callback attached are detached once, when the thread exits,
+// instead of attaching/detaching around every single event.
+static void detach_thread_destructor(void *unused)
+{
+	(void)unused;
+	(*global_vm)->DetachCurrentThread(global_vm);
+}
 
 JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved)
 {
@@ -81,6 +91,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved)
 
 	android_chiaki_file_log_init(&global_log, CHIAKI_LOG_ALL & ~CHIAKI_LOG_VERBOSE, NULL);
 	CHIAKI_LOGI(&global_log, "Loading Chiaki Library");
+	pthread_key_create(&detach_thread_key, detach_thread_destructor);
 	ChiakiErrorCode err = chiaki_lib_init();
 	CHIAKI_LOGI(&global_log, "Chiaki Library Init Result: %s\n", chiaki_error_string(err));
 	return JNI_VERSION;
@@ -165,9 +176,16 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 {
 	AndroidChiakiSession *session = user;
 
-	JNIEnv *env = attach_thread_jni();
-	if(!env)
-		return;
+	JNIEnv *env = NULL;
+	if((*global_vm)->GetEnv(global_vm, (void **)&env, JNI_VERSION) != JNI_OK)
+	{
+		if((*global_vm)->AttachCurrentThread(global_vm, &env, NULL) != 0 || !env)
+		{
+			CHIAKI_LOGE(&global_log, "Failed to attach event thread to JVM");
+			return;
+		}
+		pthread_setspecific(detach_thread_key, (void *)1);
+	}
 
 	switch(event->type)
 	{
@@ -203,7 +221,12 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 			break;
 	}
 
-	(*global_vm)->DetachCurrentThread(global_vm);
+	if(E->ExceptionCheck(env))
+	{
+		CHIAKI_LOGE(session->log, "Java exception in event callback");
+		E->ExceptionDescribe(env);
+		E->ExceptionClear(env);
+	}
 }
 
 JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject result, jobject connect_info_obj, jstring log_file_str, jboolean log_verbose, jobject java_session)
@@ -271,6 +294,13 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	connect_info.video_profile.codec = (ChiakiCodec)target_value;
 
 	connect_info.video_profile_auto_downgrade = true;
+
+	// Stability / quality defaults: without packet_loss_max the console is never told about loss
+	// and never lowers its bitrate.
+	connect_info.packet_loss_max = 0.05;
+	connect_info.enable_idr_on_fec_failure = true;
+	connect_info.stream_recv_timeout_ms = 5000;
+	connect_info.disconnect_resend_count = 2;
 
 	session = CHIAKI_NEW(AndroidChiakiSession);
 	if(!session)
@@ -408,6 +438,12 @@ JNIEXPORT void JNICALL JNI_FCN(sessionSetSurface)(JNIEnv *env, jobject obj, jlon
 {
 	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
 	android_chiaki_video_decoder_set_surface(&session->video_decoder, env, surface);
+}
+
+JNIEXPORT void JNICALL JNI_FCN(sessionRequestIdr)(JNIEnv *env, jobject obj, jlong ptr)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	chiaki_session_request_idr(&session->session);
 }
 
 JNIEXPORT void JNICALL JNI_FCN(sessionSetControllerState)(JNIEnv *env, jobject obj, jlong ptr, jobject controller_state_java)

@@ -7,6 +7,7 @@
     <string name="alert_message_session_create_error">Failed to create Session: %s</string>
     <string name="alert_message_login_pin_request">Login PIN:</string>
     <string name="alert_message_login_pin_request_incorrect">Entered PIN was incorrect!\nLogin PIN:</string>
+    <string name="stream_reconnecting">Connection lost, reconnecting (attempt %1$d)…</string>
     <string name="action_reconnect">Reconnect</string>
     <string name="action_wakeup">Wakeup</string>
     <string name="action_connect_immediately">Connect</string>

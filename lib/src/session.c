@@ -165,6 +165,8 @@ CHIAKI_EXPORT const char *chiaki_quit_reason_string(ChiakiQuitReason reason)
 			return "Remote has disconnected from Stream Connection the because Server shut down";
 		case CHIAKI_QUIT_REASON_PSN_REGIST_FAILED:
 			return "The Console Registration using PSN has failed";
+		case CHIAKI_QUIT_REASON_STREAM_CONNECTION_TIMEOUT:
+			return "Connection to the Console was lost (no data received)";
 		case CHIAKI_QUIT_REASON_NONE:
 		default:
 			return "Unknown";
@@ -264,6 +266,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_session_init(ChiakiSession *session, Chiaki
 	session->connect_info.enable_keyboard = connect_info->enable_keyboard;
 	session->connect_info.enable_dualsense = connect_info->enable_dualsense;
 	session->connect_info.enable_idr_on_fec_failure = connect_info->enable_idr_on_fec_failure;
+	session->connect_info.stream_recv_timeout_ms = connect_info->stream_recv_timeout_ms;
+	session->connect_info.disconnect_resend_count = connect_info->disconnect_resend_count;
 
 	return CHIAKI_ERR_SUCCESS;
 
@@ -689,6 +693,11 @@ ctrl_failed:
 		else
 			session->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_DISCONNECTED;
 		session->quit_reason_str = strdup(session->stream_connection.remote_disconnect_reason);
+	}
+	else if(err == CHIAKI_ERR_TIMEOUT)
+	{
+		CHIAKI_LOGE(session->log, "StreamConnection lost: nothing received from the console");
+		session->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_TIMEOUT;
 	}
 	else if(err != CHIAKI_ERR_SUCCESS && err != CHIAKI_ERR_CANCELED)
 	{

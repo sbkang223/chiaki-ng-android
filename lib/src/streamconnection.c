@@ -8,6 +8,7 @@
 #include <chiaki/base64.h>
 #include <chiaki/audio.h>
 #include <chiaki/video.h>
+#include <chiaki/time.h>
 
 #include <string.h>
 #include <inttypes.h>
@@ -32,6 +33,7 @@
 
 #define EXPECT_TIMEOUT_MS 5000
 
+#define DISCONNECT_RESEND_INTERVAL_MS 30
 #define HEARTBEAT_INTERVAL_MS 1000
 
 
@@ -139,7 +141,7 @@ CHIAKI_EXPORT void chiaki_stream_connection_fini(ChiakiStreamConnection *stream_
 static bool state_finished_cond_check(void *user)
 {
 	ChiakiStreamConnection *stream_connection = user;
-	return stream_connection->state_finished || stream_connection->should_stop || stream_connection->remote_disconnected;
+	return stream_connection->state_finished || stream_connection->should_stop || stream_connection->remote_disconnected || stream_connection->connection_lost;
 }
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_run(ChiakiStreamConnection *stream_connection, chiaki_socket_t *socket)
@@ -303,6 +305,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_run(ChiakiStreamConnectio
 	stream_connection->state = STATE_IDLE;
 	stream_connection->state_finished = false;
 	stream_connection->state_failed = false;
+	stream_connection->connection_lost = false;
 
 	ChiakiEvent event = { 0 };
 	event.type = CHIAKI_EVENT_CONNECTED;
@@ -322,6 +325,18 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_stream_connection_run(ChiakiStreamConnectio
 			CHIAKI_LOGE(stream_connection->log, "StreamConnection failed to send heartbeat");
 		else
 			CHIAKI_LOGV(stream_connection->log, "StreamConnection sent heartbeat");
+
+		uint32_t recv_timeout_ms = session->connect_info.stream_recv_timeout_ms;
+		if(recv_timeout_ms)
+		{
+			uint32_t silent_ms = (uint32_t)chiaki_time_now_monotonic_ms() - stream_connection->takion.last_recv_ms;
+			if(silent_ms >= recv_timeout_ms)
+			{
+				CHIAKI_LOGE(stream_connection->log, "StreamConnection received nothing for %u ms, considering the connection lost", (unsigned int)silent_ms);
+				stream_connection->connection_lost = true;
+				break;
+			}
+		}
 	}
 
 	err = chiaki_mutex_lock(&stream_connection->feedback_sender_mutex);
@@ -340,6 +355,17 @@ disconnect:
 		stream_connection->streaminfo_early_buf = NULL;
 	}
 	stream_connection_send_disconnect(stream_connection);
+	if(!stream_connection->connection_lost)
+	{
+		// The disconnect message is a single unreliable datagram and takion is closed right
+		// after this, so optionally repeat it to make it likelier that the console releases the session.
+		for(uint8_t i = 0; i < session->connect_info.disconnect_resend_count; i++)
+		{
+			// releases state_mutex while waiting
+			chiaki_cond_timedwait(&stream_connection->state_cond, &stream_connection->state_mutex, DISCONNECT_RESEND_INTERVAL_MS);
+			stream_connection_send_disconnect(stream_connection);
+		}
+	}
 
 	if(stream_connection->should_stop)
 	{
@@ -350,6 +376,11 @@ disconnect:
 	{
 		CHIAKI_LOGI(stream_connection->log, "StreamConnection closing after Remote disconnected");
 		err = CHIAKI_ERR_DISCONNECTED;
+	}
+	else if(stream_connection->connection_lost)
+	{
+		CHIAKI_LOGI(stream_connection->log, "StreamConnection closing after the connection was lost");
+		err = CHIAKI_ERR_TIMEOUT;
 	}
 
 err_congestion_control:
@@ -406,6 +437,17 @@ static void stream_connection_takion_cb(ChiakiTakionEvent *event, void *user)
 			{
 				stream_connection->state_finished = event->type == CHIAKI_TAKION_EVENT_TYPE_CONNECTED;
 				stream_connection->state_failed = event->type == CHIAKI_TAKION_EVENT_TYPE_DISCONNECT;
+				chiaki_cond_signal(&stream_connection->state_cond);
+			}
+			else if(event->type == CHIAKI_TAKION_EVENT_TYPE_DISCONNECT
+					&& stream_connection->state == STATE_IDLE
+					&& stream_connection->session->connect_info.stream_recv_timeout_ms
+					&& !stream_connection->should_stop)
+			{
+				// The takion thread died mid-stream (e.g. recv() error after a network change).
+				// Nothing else would notice, so end the session instead of hanging forever.
+				CHIAKI_LOGE(stream_connection->log, "Takion thread terminated unexpectedly");
+				stream_connection->connection_lost = true;
 				chiaki_cond_signal(&stream_connection->state_cond);
 			}
 			chiaki_mutex_unlock(&stream_connection->state_mutex);

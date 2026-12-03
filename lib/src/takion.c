@@ -1102,6 +1102,7 @@ static void *takion_thread_func(void *user)
 	takion->video_queue_initialized = false;
 	takion->video_queue_head_wait_start_us = 0;
 	takion->video_queue_head_wait_seq_num = 0;
+	takion->last_recv_ms = (uint32_t)chiaki_time_now_monotonic_ms();
 
 	uint32_t seq_num_remote_initial;
 	if(takion_handshake(takion, &seq_num_remote_initial) != CHIAKI_ERR_SUCCESS)
@@ -1192,6 +1193,7 @@ static void *takion_thread_func(void *user)
 			}
 			break;
 		}
+		takion->last_recv_ms = (uint32_t)chiaki_time_now_monotonic_ms();
 		uint8_t *resized_buf = realloc(buf, received_size);
 		if(!resized_buf)
 		{
