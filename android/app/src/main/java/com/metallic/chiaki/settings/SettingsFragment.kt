@@ -31,6 +31,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.rumbleEnabledKey -> preferences.rumbleEnabled
 		preferences.motionEnabledKey -> preferences.motionEnabled
 		preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled
+		preferences.sleepOnExitKey -> preferences.sleepOnExit
 		preferences.edenSnapToGridKey -> preferences.edenSnapToGrid
 		preferences.edenDpadSlideKey -> preferences.edenDpadSlide
 		preferences.edenRelStickCenterKey -> preferences.edenRelStickCenter
@@ -64,6 +65,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 			preferences.rumbleEnabledKey -> preferences.rumbleEnabled = value
 			preferences.motionEnabledKey -> preferences.motionEnabled = value
 			preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled = value
+			preferences.sleepOnExitKey -> preferences.sleepOnExit = value
 			preferences.edenSnapToGridKey -> preferences.edenSnapToGrid = value
 			preferences.edenDpadSlideKey -> preferences.edenDpadSlide = value
 			preferences.edenRelStickCenterKey -> preferences.edenRelStickCenter = value

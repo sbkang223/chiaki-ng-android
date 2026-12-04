@@ -239,7 +239,12 @@ class StreamActivity : AppCompatActivity()
 		// stream for a grace period, see onStop().
 		if(isFinishing)
 		{
-			viewModel.session.shutdown()
+			// Leaving a running stream on purpose. Errors and dropped streams never reach this branch
+			// with a live connection, so they don't put the console to sleep.
+			if(viewModel.preferences.sleepOnExit && viewModel.session.isStreaming)
+				viewModel.session.sleepConsoleAndShutdown()
+			else
+				viewModel.session.shutdown()
 			viewModel.input.feedback.release()
 		}
 	}

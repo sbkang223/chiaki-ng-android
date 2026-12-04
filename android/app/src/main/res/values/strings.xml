@@ -195,4 +195,7 @@
     <string name="preferences_codec_key">stream_codec</string>
     <string name="preferences_background_grace_key">background_grace_seconds</string>
     <string name="preferences_stream_timeout_key">stream_timeout_seconds</string>
+    <string name="preferences_sleep_on_exit_key">sleep_console_on_exit</string>
+    <string name="preferences_sleep_on_exit_title">Rest mode on exit</string>
+    <string name="preferences_sleep_on_exit_summary">Put the console into rest mode when you leave a running stream. Connection errors and dropped streams do not trigger it.</string>
 </resources>

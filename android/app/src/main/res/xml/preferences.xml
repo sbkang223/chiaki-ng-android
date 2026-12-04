@@ -155,6 +155,13 @@
             app:title="@string/preferences_stream_timeout_title"
             app:summary="%s"
             app:icon="@drawable/ic_timer"/>
+
+        <SwitchPreferenceCompat
+            app:key="@string/preferences_sleep_on_exit_key"
+            app:title="@string/preferences_sleep_on_exit_title"
+            app:summary="@string/preferences_sleep_on_exit_summary"
+            app:defaultValue="false"
+            app:icon="@drawable/ic_rest_mode" />
     </PreferenceCategory>
 
     <PreferenceCategory

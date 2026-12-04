@@ -8,6 +8,7 @@ import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
+import android.os.SystemClock
 import android.os.Looper
 import android.util.Log
 import android.view.*
@@ -117,9 +118,36 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			mainHandler.postDelayed(backgroundTimeout, com.metallic.chiaki.common.Preferences(appContext).backgroundGraceSeconds * 1000L)
 	}
 
+	/** Until this uptime, a rest mode message is still being sent and the session must stay up. */
+	private var restModeDeadline = 0L // main thread
+	private val deferredShutdown = Runnable { shutdown() }
+
+	/** Whether a stream is up right now: not connecting, recovering from a drop, or already over. */
+	val isStreaming: Boolean get() = connected && reconnectAttempt == 0 && _state.value == StreamStateConnected
+
+	/**
+	 * Puts the console into rest mode, then stops like [shutdown]. For leaving the stream on purpose:
+	 * the message is only queued, so the teardown waits until the control connection has sent it, even
+	 * when the screen and its ViewModel are already gone.
+	 */
+	fun sleepConsoleAndShutdown()
+	{
+		synchronized(lock) { nativeSession?.gotoBed() }
+		restModeDeadline = SystemClock.uptimeMillis() + REST_MODE_SEND_DELAY_MS
+		shutdown()
+	}
+
 	/** Stops everything immediately. Never blocks: the native teardown runs on the session thread. */
 	fun shutdown()
 	{
+		val pending = restModeDeadline - SystemClock.uptimeMillis()
+		if(pending > 0)
+		{
+			// A rest mode message is on its way: finish stopping once it has been sent
+			mainHandler.removeCallbacks(deferredShutdown)
+			mainHandler.postDelayed(deferredShutdown, pending)
+			return
+		}
 		mainHandler.removeCallbacks(backgroundTimeout)
 		cancelReconnect()
 		reconnectAttempt = 0

@@ -140,6 +140,11 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getBoolean(edenRelStickCenterKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(edenRelStickCenterKey, value).apply() }
 
+	val sleepOnExitKey get() = resources.getString(R.string.preferences_sleep_on_exit_key)
+	var sleepOnExit
+		get() = sharedPreferences.getBoolean(sleepOnExitKey, false)
+		set(value) { sharedPreferences.edit().putBoolean(sleepOnExitKey, value).apply() }
+
 	val logVerboseKey get() = resources.getString(R.string.preferences_log_verbose_key)
 	var logVerbose
 		get() = sharedPreferences.getBoolean(logVerboseKey, false)
