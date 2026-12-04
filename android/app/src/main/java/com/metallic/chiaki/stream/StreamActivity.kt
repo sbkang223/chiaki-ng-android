@@ -5,6 +5,11 @@ package com.metallic.chiaki.stream
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.app.AlertDialog
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Rect
+import android.util.Rational
 import android.graphics.Matrix
 import android.os.*
 import android.view.*
@@ -154,6 +159,7 @@ class StreamActivity : AppCompatActivity()
 		viewModel.session.attachToSurfaceView(binding.surfaceView)
 		viewModel.session.state.observe(this, Observer { this.stateChanged(it) })
 		adjustStreamViewAspect()
+		binding.surfaceView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePipParams() }
 
 		viewModel.session.ledState.observe(this, Observer {
 			viewModel.input.feedback.setLightbar(it.red, it.green, it.blue)
@@ -229,6 +235,88 @@ class StreamActivity : AppCompatActivity()
 		hideSystemUI()
 		viewModel.session.resume()
 		updateStatsPolling()
+		updatePipParams()
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Picture-in-picture: only while a stream is up, never while connecting or reconnecting
+	// ---------------------------------------------------------------------------------------------
+
+	private fun canEnterPip(): Boolean =
+		Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+			&& packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+			&& viewModel.preferences.pipEnabled
+			&& viewModel.session.isStreaming
+
+	private fun buildPipParams(): PictureInPictureParams
+	{
+		val builder = PictureInPictureParams.Builder()
+		val profile = viewModel.session.connectInfo.videoProfile
+		if(profile.width > 0 && profile.height > 0)
+			builder.setAspectRatio(Rational(profile.width, profile.height))
+		val rect = Rect()
+		if(binding.surfaceView.getGlobalVisibleRect(rect) && !rect.isEmpty)
+			builder.setSourceRectHint(rect)
+		if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+		{
+			builder.setAutoEnterEnabled(canEnterPip())
+			builder.setSeamlessResizeEnabled(true)
+		}
+		return builder.build()
+	}
+
+	private fun updatePipParams()
+	{
+		if(Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
+			return
+		try { setPictureInPictureParams(buildPipParams()) }
+		catch(e: IllegalStateException) { /* activity is going away */ }
+	}
+
+	override fun onUserLeaveHint()
+	{
+		super.onUserLeaveHint()
+		// Android 12+ enters on its own through auto-enter
+		if(Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S && canEnterPip() && !isFinishing)
+			enterPictureInPictureMode(buildPipParams())
+	}
+
+	override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration)
+	{
+		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+		val controlsVisibility = if(isInPictureInPictureMode) View.GONE else View.VISIBLE
+		binding.controlsFragment.visibility = controlsVisibility
+		findViewById<View>(R.id.touchpadOnlyFragment)?.visibility = controlsVisibility
+		if(isInPictureInPictureMode)
+		{
+			uiVisibilityHandler.removeCallbacks(hideSystemUIRunnable)
+			binding.overlay.isGone = true
+			binding.statsText.isGone = true
+			binding.progressBar.isGone = true
+		}
+		else
+		{
+			if(lifecycle.currentState == Lifecycle.State.CREATED)
+			{
+				// The PiP window was dismissed: leave like the back button does
+				exitStream()
+				finish()
+				return
+			}
+			updateStatsPolling()
+			hideSystemUI()
+		}
+	}
+
+	/** Leaving a running stream on purpose: tears it down right away. */
+	private fun exitStream()
+	{
+		// Errors and dropped streams never reach this with a live connection, so they don't put the console to sleep.
+		if(viewModel.preferences.sleepOnExit && viewModel.session.isStreaming)
+			viewModel.session.sleepConsoleAndShutdown()
+		else
+			viewModel.session.shutdown()
+		viewModel.input.feedback.release()
 	}
 
 	override fun onPause()
@@ -238,15 +326,7 @@ class StreamActivity : AppCompatActivity()
 		// Back button / finish(): tear down right away. Otherwise (home, screen off, folding) keep the
 		// stream for a grace period, see onStop().
 		if(isFinishing)
-		{
-			// Leaving a running stream on purpose. Errors and dropped streams never reach this branch
-			// with a live connection, so they don't put the console to sleep.
-			if(viewModel.preferences.sleepOnExit && viewModel.session.isStreaming)
-				viewModel.session.sleepConsoleAndShutdown()
-			else
-				viewModel.session.shutdown()
-			viewModel.input.feedback.release()
-		}
+			exitStream()
 	}
 
 	override fun onStop()
@@ -328,6 +408,7 @@ class StreamActivity : AppCompatActivity()
 	private fun stateChanged(state: StreamState)
 	{
 		binding.progressBar.visibility = if(state == StreamStateConnecting || state is StreamStateReconnecting) View.VISIBLE else View.GONE
+		updatePipParams()
 		if(state is StreamStateReconnecting)
 			Toast.makeText(this, getString(R.string.stream_reconnecting, state.attempt), Toast.LENGTH_SHORT).show()
 

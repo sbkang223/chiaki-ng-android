@@ -11,7 +11,13 @@ import android.view.MenuItem
 import android.view.View
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
+import android.widget.Toast
 import androidx.lifecycle.Observer
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -117,6 +123,7 @@ class MainActivity : AppCompatActivity()
 	override fun onStop()
 	{
 		super.onStop()
+		wakeupConnectJob?.cancel()
 		viewModel.discoveryManager.pause()
 	}
 
@@ -211,8 +218,9 @@ class MainActivity : AppCompatActivity()
 			{
 				MaterialAlertDialogBuilder(this)
 					.setMessage(R.string.alert_message_standby_wakeup)
-					.setPositiveButton(R.string.action_wakeup) { _, _ ->
+					.setPositiveButton(R.string.action_wakeup_and_connect) { _, _ ->
 						wakeupHost(host)
+						connectWhenReady(host.host, ::connect)
 					}
 					.setNeutralButton(R.string.action_connect_immediately) { _, _ ->
 						connect()
@@ -233,6 +241,27 @@ class MainActivity : AppCompatActivity()
 					it.putExtra(RegistActivity.EXTRA_ASSIGN_MANUAL_HOST_ID, host.manualHost.id)
 				startActivity(it)
 			}
+		}
+	}
+
+	private companion object { const val WAKEUP_CONNECT_TIMEOUT_MS = 60_000L }
+	private var wakeupConnectJob: Job? = null
+
+	/** Waits until discovery reports the console at [address] as ready, then calls [connect]. */
+	private fun connectWhenReady(address: String, connect: () -> Unit)
+	{
+		wakeupConnectJob?.cancel()
+		Toast.makeText(this, R.string.wakeup_waiting, Toast.LENGTH_SHORT).show()
+		wakeupConnectJob = lifecycleScope.launch {
+			val ready = withTimeoutOrNull(WAKEUP_CONNECT_TIMEOUT_MS) {
+				viewModel.discoveryManager.discoveredHosts.first { hosts ->
+					hosts.any { it.hostAddr == address && it.state == DiscoveryHost.State.READY }
+				}
+			}
+			if(ready != null)
+				connect()
+			else
+				Toast.makeText(this@MainActivity, R.string.wakeup_timeout, Toast.LENGTH_LONG).show()
 		}
 	}
 

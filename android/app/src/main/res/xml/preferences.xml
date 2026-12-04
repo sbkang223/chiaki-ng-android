@@ -157,6 +157,13 @@
             app:icon="@drawable/ic_timer"/>
 
         <SwitchPreferenceCompat
+            app:key="@string/preferences_pip_key"
+            app:title="@string/preferences_pip_title"
+            app:summary="@string/preferences_pip_summary"
+            app:defaultValue="true"
+            app:icon="@drawable/ic_pip" />
+
+        <SwitchPreferenceCompat
             app:key="@string/preferences_sleep_on_exit_key"
             app:title="@string/preferences_sleep_on_exit_title"
             app:summary="@string/preferences_sleep_on_exit_summary"

@@ -2,7 +2,7 @@
     <string name="app_name">Chiaki-ng</string>
     <string name="title_main">Chiaki-ng</string>
     <string name="title_settings">Settings</string>
-    <string name="alert_message_standby_wakeup">The Console is currently in standby mode. Do you want to send a Wakeup packet instead of trying to connect immediately?</string>
+    <string name="alert_message_standby_wakeup">The Console is currently in standby mode. Do you want to wake it up and connect once it is ready, instead of trying to connect immediately?</string>
     <string name="alert_message_session_quit">Session has quit: %s</string>
     <string name="alert_message_session_create_error">Failed to create Session: %s</string>
     <string name="alert_message_login_pin_request">Login PIN:</string>
@@ -10,6 +10,9 @@
     <string name="stream_reconnecting">Connection lost, reconnecting (attempt %1$d)…</string>
     <string name="action_reconnect">Reconnect</string>
     <string name="action_wakeup">Wakeup</string>
+    <string name="action_wakeup_and_connect">Wake up &amp; connect</string>
+    <string name="wakeup_waiting">Waking up the console, connecting once it is ready…</string>
+    <string name="wakeup_timeout">The console did not wake up in time.</string>
     <string name="action_connect_immediately">Connect</string>
     <string name="action_connect_cancel_connect">Cancel</string>
     <string name="action_quit_session">Quit</string>
@@ -195,6 +198,9 @@
     <string name="preferences_codec_key">stream_codec</string>
     <string name="preferences_background_grace_key">background_grace_seconds</string>
     <string name="preferences_stream_timeout_key">stream_timeout_seconds</string>
+    <string name="preferences_pip_key">pip_on_home</string>
+    <string name="preferences_pip_title">Picture-in-picture</string>
+    <string name="preferences_pip_summary">Keep showing a running stream in a small window when you go home. Only while connected.</string>
     <string name="preferences_sleep_on_exit_key">sleep_console_on_exit</string>
     <string name="preferences_sleep_on_exit_title">Rest mode on exit</string>
     <string name="preferences_sleep_on_exit_summary">Put the console into rest mode when you leave a running stream. Connection errors and dropped streams do not trigger it.</string>

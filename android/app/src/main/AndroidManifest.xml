@@ -58,7 +58,7 @@
             android:name=".stream.StreamActivity"
             android:theme="@style/StreamTheme"
             android:resizeableActivity="true"
-            android:supportsPictureInPicture="false"
+            android:supportsPictureInPicture="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation|layoutDirection" />
 
         <activity

@@ -32,6 +32,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.motionEnabledKey -> preferences.motionEnabled
 		preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled
 		preferences.sleepOnExitKey -> preferences.sleepOnExit
+		preferences.pipEnabledKey -> preferences.pipEnabled
 		preferences.edenSnapToGridKey -> preferences.edenSnapToGrid
 		preferences.edenDpadSlideKey -> preferences.edenDpadSlide
 		preferences.edenRelStickCenterKey -> preferences.edenRelStickCenter
@@ -66,6 +67,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 			preferences.motionEnabledKey -> preferences.motionEnabled = value
 			preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled = value
 			preferences.sleepOnExitKey -> preferences.sleepOnExit = value
+			preferences.pipEnabledKey -> preferences.pipEnabled = value
 			preferences.edenSnapToGridKey -> preferences.edenSnapToGrid = value
 			preferences.edenDpadSlideKey -> preferences.edenDpadSlide = value
 			preferences.edenRelStickCenterKey -> preferences.edenRelStickCenter = value
@@ -134,6 +136,11 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		val preferences = viewModel.preferences
 		preferenceManager.preferenceDataStore = DataStore(preferences)
 		setPreferencesFromResource(R.xml.preferences, rootKey)
+
+		// Picture-in-picture needs Android 8 and a device that supports it
+		if(android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O
+			|| !context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE))
+			preferenceScreen.findPreference<Preference>(getString(R.string.preferences_pip_key))?.isVisible = false
 
 		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_resolution_key))?.let {
 			it.entryValues = Preferences.resolutionAll.map { res -> res.value }.toTypedArray()
