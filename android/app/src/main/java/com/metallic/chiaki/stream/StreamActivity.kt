@@ -294,7 +294,11 @@ class StreamActivity : AppCompatActivity()
 		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
 		val controlsVisibility = if(isInPictureInPictureMode) View.GONE else View.VISIBLE
 		binding.controlsFragment.visibility = controlsVisibility
-		findViewById<View>(R.id.touchpadOnlyFragment)?.visibility = controlsVisibility
+		// The touchpad-only layer is full screen and sits above the pad: it may only come back when the
+		// touchpad-only mode is on, otherwise it swallows every touch meant for the buttons.
+		val touchpadOnlyOn = viewModel.touchpadOnlyEnabled.value == true
+		findViewById<View>(R.id.touchpadOnlyFragment)?.visibility =
+			if(isInPictureInPictureMode || !touchpadOnlyOn) View.GONE else View.VISIBLE
 		if(isInPictureInPictureMode)
 		{
 			uiVisibilityHandler.removeCallbacks(hideSystemUIRunnable)
