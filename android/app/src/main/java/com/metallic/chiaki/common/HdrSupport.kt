@@ -15,7 +15,8 @@ object HdrSupport
 	fun isDisplayHdrCapable(context: Context): Boolean
 	{
 		val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)?.getDisplay(Display.DEFAULT_DISPLAY) ?: return false
-		return if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+		// Display.Mode.getSupportedHdrTypes() only exists from API 34; older releases use Display.getHdrCapabilities()
+		return if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 			display.isHdr && display.mode.supportedHdrTypes.contains(Display.HdrCapabilities.HDR_TYPE_HDR10)
 		else
 			@Suppress("DEPRECATION") display.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true
