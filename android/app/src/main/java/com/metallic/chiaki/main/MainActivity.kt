@@ -13,7 +13,7 @@ import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.metallic.chiaki.R
 import com.metallic.chiaki.common.*
@@ -44,7 +44,6 @@ class MainActivity : AppCompatActivity()
 		setContentView(binding.root)
 		binding.root.applySystemBarsPadding()
 
-		title = ""
 		setSupportActionBar(binding.toolbar)
 
 		binding.floatingActionButton.setOnClickListener {
@@ -60,6 +59,9 @@ class MainActivity : AppCompatActivity()
 		binding.registerButton.setOnClickListener { showRegistration() }
 		binding.registerLabelButton.setOnClickListener { showRegistration() }
 
+		binding.emptyRegisterButton.setOnClickListener { showRegistration() }
+		binding.emptyDiscoverButton.setOnClickListener { viewModel.discoveryManager.active = true }
+
 		setupBackNavigation()
 
 		if(savedInstanceState == null)
@@ -70,7 +72,7 @@ class MainActivity : AppCompatActivity()
 
 		val recyclerViewAdapter = DisplayHostRecyclerViewAdapter(this::hostTriggered, this::wakeupHost, this::editHost, this::deleteHost)
 		binding.hostsRecyclerView.adapter = recyclerViewAdapter
-		binding.hostsRecyclerView.layoutManager = LinearLayoutManager(this)
+		binding.hostsRecyclerView.layoutManager = GridLayoutManager(this, resources.getInteger(R.integer.host_grid_span))
 		viewModel.displayHosts.observe(this, Observer {
 			val top = binding.hostsRecyclerView.computeVerticalScrollOffset() == 0
 			recyclerViewAdapter.hosts = it
@@ -91,8 +93,9 @@ class MainActivity : AppCompatActivity()
 		{
 			binding.emptyInfoLayout.visibility = View.VISIBLE
 			val discoveryActive = viewModel.discoveryActive.value ?: false
-			binding.emptyInfoImageView.setImageResource(if(discoveryActive) R.drawable.ic_discover_on else R.drawable.ic_discover_off)
+			binding.emptyTitleTextView.setText(if(discoveryActive) R.string.empty_title_searching else R.string.empty_title_none)
 			binding.emptyInfoTextView.setText(if(discoveryActive) R.string.display_hosts_empty_discovery_on_info else R.string.display_hosts_empty_discovery_off_info)
+			binding.emptyDiscoverButton.visibility = if(discoveryActive) View.GONE else View.VISIBLE
 		}
 		else
 			binding.emptyInfoLayout.visibility = View.GONE

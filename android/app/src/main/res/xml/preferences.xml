@@ -4,7 +4,8 @@
     xmlns:android="http://schemas.android.com/apk/res/android">
     <PreferenceCategory
         app:key="category_general"
-        app:title="@string/preferences_category_title_general">
+        app:iconSpaceReserved="false"
+        app:title="@string/preferences_category_title_consoles">
         <Preference
             app:key="registered_hosts"
             tools:summary="@string/preferences_registered_hosts_summary"
@@ -17,48 +18,42 @@
             app:key="psn_account"
             app:title="@string/preferences_psn_account_title"
             app:summary="@string/preferences_psn_logged_out"
-            app:icon="@drawable/ic_console_simple" />
+            app:icon="@drawable/ic_account" />
+    </PreferenceCategory>
 
-        <SwitchPreference
+    <PreferenceCategory
+        app:key="category_controls"
+        app:iconSpaceReserved="false"
+        app:title="@string/preferences_category_title_controls">
+
+        <SwitchPreferenceCompat
             app:key="@string/preferences_swap_cross_moon_key"
             app:title="@string/preferences_swap_cross_moon_title"
             app:summary="@string/preferences_swap_cross_moon_summary"
             app:icon="@drawable/ic_gamepad" />
 
-        <SwitchPreference
+        <SwitchPreferenceCompat
             app:key="@string/preferences_rumble_enabled_key"
             app:title="@string/preferences_rumble_enabled_title"
             app:summary="@string/preferences_rumble_enabled_summary"
             app:icon="@drawable/ic_rumble" />
 
-        <SwitchPreference
+        <SwitchPreferenceCompat
             app:key="@string/preferences_motion_enabled_key"
             app:title="@string/preferences_motion_enabled_title"
             app:summary="@string/preferences_motion_enabled_summary"
             app:icon="@drawable/ic_motion" />
 
-        <SwitchPreference
+        <SwitchPreferenceCompat
             app:key="@string/preferences_button_haptic_enabled_key"
             app:title="@string/preferences_button_haptic_enabled_title"
             app:summary="@string/preferences_button_haptic_enabled_summary"
             app:icon="@drawable/ic_button_haptic" />
-
-        <SwitchPreference
-            app:key="@string/preferences_log_verbose_key"
-            app:title="@string/preferences_log_verbose_title"
-            app:summary="@string/preferences_log_verbose_summary"
-            app:icon="@drawable/ic_log" />
-
-        <Preference
-            app:key="logs"
-            app:summary="@string/preferences_logs_summary"
-            app:title="@string/preferences_logs_title"
-            app:fragment="com.metallic.chiaki.settings.SettingsLogsFragment"
-            app:icon="@drawable/ic_log"/>
     </PreferenceCategory>
 
     <PreferenceCategory
         app:key="category_stream"
+        app:iconSpaceReserved="false"
         app:title="@string/preferences_category_title_stream">
         <ListPreference
             app:key="@string/preferences_resolution_key"
@@ -87,28 +82,31 @@
             app:key="@string/preferences_background_grace_key"
             app:title="@string/preferences_background_grace_title"
             app:summary="%s"
-            app:icon="@drawable/ic_log"/>
+            app:icon="@drawable/ic_background"/>
 
         <ListPreference
             app:key="@string/preferences_stream_timeout_key"
             app:title="@string/preferences_stream_timeout_title"
             app:summary="%s"
-            app:icon="@drawable/ic_bitrate"/>
+            app:icon="@drawable/ic_timer"/>
     </PreferenceCategory>
 
     <PreferenceCategory
         app:key="category_update"
+        app:iconSpaceReserved="false"
         app:title="@string/preferences_category_title_update">
         <SwitchPreferenceCompat
             app:key="@string/preferences_update_check_enabled_key"
             app:title="@string/preferences_update_check_enabled_title"
             app:summary="@string/preferences_update_check_enabled_summary"
-            app:defaultValue="true" />
+            app:defaultValue="true"
+            app:icon="@drawable/ic_update" />
     </PreferenceCategory>
 
     <PreferenceCategory
         app:key="category_export"
-        app:title="@string/preferences_category_title_export">
+        app:iconSpaceReserved="false"
+        app:title="@string/preferences_category_title_backup">
         <Preference
             app:key="@string/preferences_export_settings_key"
             app:summary="@string/preferences_export_settings_summary"
@@ -120,5 +118,24 @@
             app:summary="@string/preferences_import_settings_summary"
             app:title="@string/preferences_import_settings_title"
             app:icon="@drawable/ic_import"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="category_diagnostics"
+        app:iconSpaceReserved="false"
+        app:title="@string/preferences_category_title_diagnostics">
+
+        <Preference
+            app:key="logs"
+            app:summary="@string/preferences_logs_summary"
+            app:title="@string/preferences_logs_title"
+            app:fragment="com.metallic.chiaki.settings.SettingsLogsFragment"
+            app:icon="@drawable/ic_log"/>
+
+        <SwitchPreferenceCompat
+            app:key="@string/preferences_log_verbose_key"
+            app:title="@string/preferences_log_verbose_title"
+            app:summary="@string/preferences_log_verbose_summary"
+            app:icon="@drawable/ic_log" />
     </PreferenceCategory>
 </PreferenceScreen>

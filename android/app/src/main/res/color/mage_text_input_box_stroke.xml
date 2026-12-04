@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="?attr/colorAccent" android:state_focused="true"/>
-    <item android:alpha="0.87" android:color="?attr/colorOnSurface" android:state_hovered="true"/>
-    <item android:alpha="0.12" android:color="?attr/colorOnSurface" android:state_enabled="false"/>
-    <item android:alpha="0.38" android:color="?attr/colorOnSurface"/>
+    <item android:state_focused="true" android:color="@color/primary" />
+    <item android:state_hovered="true" android:color="@color/on_surface_variant" />
+    <item android:color="@color/outline" />
 </selector>

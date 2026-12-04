@@ -1,50 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/windowBackground"
-    android:scrollbars="none">
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:orientation="vertical"
+    android:background="@color/surface_background"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/AppTheme.Toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="64dp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="16dp"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="24dp"
             android:animateLayoutChanges="true">
-
-            <ImageView
-                android:id="@+id/iconImageView"
-                android:layout_width="256dp"
-                android:layout_height="64dp"
-                android:src="@drawable/ic_add_manual"
-                android:layout_marginLeft="16dp"
-                android:layout_marginRight="16dp"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintLeft_toLeftOf="parent"
-                app:layout_constraintRight_toRightOf="parent"
-                android:layout_marginTop="16dp"
-                app:tint="?attr/colorOnPrimary" />
-
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/titleTextView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/title_edit_manual"
-                android:textSize="32sp"
-                android:gravity="center"
-                android:layout_marginTop="16dp"
-                app:layout_constraintTop_toBottomOf="@id/iconImageView"
-                android:textAppearance="?attr/textAppearanceHeadline1"/>
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/hostTextInputLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:hint="@string/hint_regist_host"
-                app:startIconDrawable="@drawable/ic_host"
-                app:layout_constraintTop_toBottomOf="@id/titleTextView"
-                android:layout_marginTop="32dp">
+                app:helperText="@string/helper_regist_host"
+                app:startIconDrawable="@drawable/ic_host">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/hostEditText"
                     android:layout_width="match_parent"
@@ -58,10 +50,9 @@
                 style="@style/MageTheme.TextInputStyle.ExposedDropdownMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
                 android:hint="@string/hint_add_manual_regist_host"
-                app:startIconDrawable="@drawable/ic_register"
-                app:layout_constraintTop_toBottomOf="@id/hostTextInputLayout"
-                android:layout_marginTop="32dp">
+                app:startIconDrawable="@drawable/ic_register">
                 <AutoCompleteTextView
                     android:id="@+id/registeredHostTextView"
                     android:layout_width="match_parent"
@@ -69,15 +60,16 @@
                     android:editable="false"
                     android:maxLines="1" /> <!-- editable is deprecated, but there is no alternative -->
             </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/saveButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:layout_constraintTop_toBottomOf="@id/registeredHostTextInputLayout"
-                style="@style/MageTheme.Button"
-                android:text="@string/action_add_manual_save"
-                android:layout_marginTop="32dp" />
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
+        </LinearLayout>
     </ScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/saveButton"
+        style="@style/MageTheme.Button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="16dp"
+        android:text="@string/action_add_manual_save" />
+</LinearLayout>

@@ -14,6 +14,7 @@ import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import com.metallic.chiaki.R
 import com.metallic.chiaki.common.ext.RevealActivity
+import com.metallic.chiaki.common.ext.setupBackToolbar
 import com.metallic.chiaki.databinding.ActivityRegistBinding
 import com.metallic.chiaki.lib.RegistInfo
 import com.metallic.chiaki.lib.Target
@@ -46,6 +47,7 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 		setContentView(binding.root)
 		binding.root.applySystemBarsPadding()
 		handleReveal()
+		setupBackToolbar(binding.toolbar, getString(R.string.title_regist))
 
 		viewModel = ViewModelProvider(this).get(RegistViewModel::class.java)
 
@@ -61,7 +63,9 @@ class RegistActivity: AppCompatActivity(), RevealActivity
 			RegistViewModel.ConsoleVersion.PS4_LT_7 -> R.id.ps4VersionLT7RadioButton
 		})
 
-		binding.ps4VersionRadioGroup.setOnCheckedChangeListener { _, checkedId ->
+		binding.ps4VersionRadioGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+			if(!isChecked)
+				return@addOnButtonCheckedListener
 			viewModel.ps4Version.value = when(checkedId)
 			{
 				R.id.ps5RadioButton -> RegistViewModel.ConsoleVersion.PS5

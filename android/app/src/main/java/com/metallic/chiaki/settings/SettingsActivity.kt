@@ -3,6 +3,7 @@
 package com.metallic.chiaki.settings
 
 import com.metallic.chiaki.common.ext.applySystemBarsPadding
+import com.metallic.chiaki.common.ext.setupBackToolbar
 import android.content.res.Resources
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
@@ -27,16 +28,15 @@ class SettingsActivity: AppCompatActivity(), PreferenceFragmentCompat.OnPreferen
 		binding = ActivitySettingsBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 		binding.root.applySystemBarsPadding()
-		title = ""
-		setSupportActionBar(binding.toolbar)
+		setupBackToolbar(binding.toolbar, "")
 
 		val rootFragment = SettingsFragment()
 		replaceFragment(rootFragment, false)
 		supportFragmentManager.addOnBackStackChangedListener {
 			val titleFragment = supportFragmentManager.findFragmentById(R.id.settingsFragment) as? TitleFragment ?: return@addOnBackStackChangedListener
-			binding.titleTextView.text = titleFragment.getTitle(resources)
+			supportActionBar?.title = titleFragment.getTitle(resources)
 		}
-		binding.titleTextView.text = rootFragment.getTitle(resources)
+		supportActionBar?.title = rootFragment.getTitle(resources)
 	}
 
 	override fun onPreferenceStartFragment(caller: PreferenceFragmentCompat, pref: Preference) = when(pref.fragment)

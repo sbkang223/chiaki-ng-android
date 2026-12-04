@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.metallic.chiaki.R
 import com.metallic.chiaki.common.MacAddress
+import com.metallic.chiaki.common.ext.setupBackToolbar
 import com.metallic.chiaki.common.ext.viewModelFactory
 import com.metallic.chiaki.common.getDatabase
 import com.metallic.chiaki.databinding.ActivityRegistExecuteBinding
@@ -41,6 +42,7 @@ class RegistExecuteActivity: AppCompatActivity()
 		binding = ActivityRegistExecuteBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 		binding.root.applySystemBarsPadding()
+		setupBackToolbar(binding.toolbar, getString(R.string.title_regist))
 
 		viewModel = ViewModelProvider(this, viewModelFactory { RegistExecuteViewModel(getDatabase(this)) })
 			.get(RegistExecuteViewModel::class.java)
@@ -59,18 +61,23 @@ class RegistExecuteActivity: AppCompatActivity()
 
 		viewModel.state.observe(this, Observer {
 			binding.progressBar.visibility = if(it == RegistExecuteViewModel.State.RUNNING) View.VISIBLE else View.GONE
+			binding.statusImageView.visibility = View.GONE
 			when(it)
 			{
 				RegistExecuteViewModel.State.FAILED ->
 				{
 					binding.infoTextView.visibility = View.VISIBLE
-					binding.infoTextView.setText(R.string.regist_info_failed)
+					binding.infoTextView.setText(R.string.regist_status_failed)
+					binding.statusImageView.setImageResource(R.drawable.ic_status_error)
+					binding.statusImageView.visibility = View.VISIBLE
 					setResult(RESULT_FAILED)
 				}
 				RegistExecuteViewModel.State.SUCCESSFUL, RegistExecuteViewModel.State.SUCCESSFUL_DUPLICATE ->
 				{
 					binding.infoTextView.visibility = View.VISIBLE
-					binding.infoTextView.setText(R.string.regist_info_success)
+					binding.infoTextView.setText(R.string.regist_status_success)
+					binding.statusImageView.setImageResource(R.drawable.ic_status_success)
+					binding.statusImageView.visibility = View.VISIBLE
 					setResult(RESULT_OK)
 					if(it == RegistExecuteViewModel.State.SUCCESSFUL_DUPLICATE)
 						showDuplicateDialog()
@@ -80,7 +87,11 @@ class RegistExecuteActivity: AppCompatActivity()
 					binding.infoTextView.visibility = View.GONE
 					setResult(Activity.RESULT_CANCELED)
 				}
-				else -> binding.infoTextView.visibility = View.GONE
+				else ->
+				{
+					binding.infoTextView.visibility = View.VISIBLE
+					binding.infoTextView.setText(R.string.regist_status_running)
+				}
 			}
 		})
 

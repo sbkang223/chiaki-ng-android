@@ -2,6 +2,7 @@
 
 package com.metallic.chiaki.main
 
+import android.content.res.ColorStateList
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -69,23 +70,38 @@ class DisplayHostRecyclerViewAdapter(
 						id)
 				else
 					""
-			it.bottomInfoTextView.text = (host as? DiscoveredDisplayHost)?.discoveredHost?.let { discoveredHost ->
-				if(discoveredHost.runningAppName != null || discoveredHost.runningAppTitleid != null)
-					context.getString(R.string.display_host_app_title_id, discoveredHost.runningAppName ?: "", discoveredHost.runningAppTitleid ?: "")
-				else
-					""
-			} ?: ""
-			it.discoveredIndicatorLayout.visibility = if(host is DiscoveredDisplayHost) View.VISIBLE else View.GONE
+			val playing = (host as? DiscoveredDisplayHost)?.discoveredHost?.let { discoveredHost ->
+				discoveredHost.runningAppName ?: discoveredHost.runningAppTitleid
+			}
+			it.bottomInfoTextView.isVisible = !playing.isNullOrEmpty()
+			it.bottomInfoTextView.text = if(playing.isNullOrEmpty()) "" else context.getString(R.string.display_host_playing, playing)
+
+			val discoveredState = (host as? DiscoveredDisplayHost)?.discoveredHost?.state
+			val (statusLabel, statusColor) = when
+			{
+				discoveredState == DiscoveryHost.State.READY -> R.string.status_ready to R.color.status_ready
+				discoveredState == DiscoveryHost.State.STANDBY -> R.string.status_standby to R.color.status_standby
+				host is PsnDisplayHost -> R.string.status_remote to R.color.primary
+				host is ManualDisplayHost -> R.string.status_saved to R.color.status_offline
+				else -> null to R.color.status_offline
+			}
+			it.statusPill.isVisible = statusLabel != null
+			if(statusLabel != null)
+			{
+				it.statusTextView.setText(statusLabel)
+				it.statusDot.backgroundTintList = ColorStateList.valueOf(context.getColor(statusColor))
+			}
+
 			it.stateIndicatorImageView.setImageResource(
 				when
 				{
 					host is DiscoveredDisplayHost -> when(host.discoveredHost.state)
 					{
-						DiscoveryHost.State.STANDBY -> if(host.isPS5) R.drawable.ic_console_ps5_standby else R.drawable.ic_console_standby
-						DiscoveryHost.State.READY -> if(host.isPS5) R.drawable.ic_console_ps5_ready else R.drawable.ic_console_ready
-						else -> if(host.isPS5) R.drawable.ic_console_ps5 else R.drawable.ic_console
+						DiscoveryHost.State.STANDBY -> if(host.isPS5) R.drawable.img_ps5_standby else R.drawable.ic_console_standby
+						DiscoveryHost.State.READY -> if(host.isPS5) R.drawable.img_ps5_ready else R.drawable.ic_console_ready
+						else -> if(host.isPS5) R.drawable.img_ps5 else R.drawable.ic_console
 					}
-					host.isPS5 -> R.drawable.ic_console_ps5
+					host.isPS5 -> R.drawable.img_ps5
 					else -> R.drawable.ic_console
 				}
 			)

@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.metallic.chiaki.R
 import com.metallic.chiaki.common.RegisteredHost
 import com.metallic.chiaki.common.ext.RevealActivity
+import com.metallic.chiaki.common.ext.setupBackToolbar
 import com.metallic.chiaki.common.ext.viewModelFactory
 import com.metallic.chiaki.common.getDatabase
 import com.metallic.chiaki.databinding.ActivityEditManualBinding
@@ -40,6 +41,7 @@ class EditManualConsoleActivity: AppCompatActivity(), RevealActivity
 		setContentView(binding.root)
 		binding.root.applySystemBarsPadding()
 		handleReveal()
+		setupBackToolbar(binding.toolbar, getString(if(intent.hasExtra(EXTRA_MANUAL_HOST_ID)) R.string.title_edit_manual_edit else R.string.title_edit_manual))
 
 		viewModel = ViewModelProvider(this, viewModelFactory {
 				EditManualConsoleViewModel(getDatabase(this),

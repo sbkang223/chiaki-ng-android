@@ -1,21 +1,53 @@
 <resources>
-    <style name="AppTheme" parent="Theme.MaterialComponents.NoActionBar">
+    <style name="AppTheme" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary_dark</item>
-        <item name="colorAccent">@color/accent</item>
-        <item name="colorOnPrimary">#ffffff</item>
-        <item name="colorSecondary">@color/accent</item>
-        <item name="colorOnSecondary">#000000</item>
-        <item name="android:statusBarColor">?attr/colorPrimarySurface</item>
-        <item name="android:navigationBarColor">?attr/colorPrimarySurface</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorPrimaryContainer">@color/primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
+        <item name="colorSecondary">@color/primary</item>
+        <item name="colorOnSecondary">@color/on_primary</item>
+        <item name="colorSecondaryContainer">@color/primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_primary_container</item>
+        <item name="android:colorBackground">@color/surface_background</item>
+        <item name="colorSurface">@color/surface_card</item>
+        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorOnSurface">@color/on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorError">@color/status_error</item>
+        <item name="colorSurfaceContainerLowest">@color/surface_card</item>
+        <item name="colorSurfaceContainerLow">@color/surface_card</item>
+        <item name="colorSurfaceContainer">@color/surface_card</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_card</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_variant</item>
+        <item name="colorControlNormal">@color/on_surface_variant</item>
+        <item name="colorControlActivated">@color/primary</item>
+        <item name="android:windowBackground">@color/surface_background</item>
+        <item name="android:statusBarColor">@color/surface_background</item>
+        <item name="android:navigationBarColor">@color/surface_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="materialAlertDialogTheme">@style/AppTheme.AlertDialog</item>
         <item name="alertDialogTheme">@style/AppTheme.AlertDialog.NonMaterial</item>
-
+        <item name="shapeAppearanceMediumComponent">@style/AppTheme.Shape.Medium</item>
         <item name="android:windowActivityTransitions">true</item>
     </style>
 
-    <style name="AppTheme.Toolbar" parent="AppTheme">
-        <item name="android:textColorSecondary">#fff</item>
+    <style name="AppTheme.Shape.Medium" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="AppTheme.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:background">@color/surface_background</item>
+        <item name="titleTextAppearance">@style/AppTheme.ToolbarTitle</item>
+        <item name="titleTextColor">@color/on_surface</item>
+        <item name="navigationIconTint">@color/on_surface</item>
+        <item name="android:textColorSecondary">@color/on_surface</item>
+    </style>
+
+    <style name="AppTheme.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/on_surface</item>
     </style>
 
     <style name="AppTheme.FloatingActionButtonSpeedDial">
@@ -24,89 +56,76 @@
         <item name="android:textColor">@color/floating_action_button_speed_dial_tint</item>
     </style>
 
-    <style name="AppTheme.AlertDialog" parent="Theme.MaterialComponents.Dialog.Alert">
-        <item name="android:textColorPrimary">@android:color/primary_text_dark</item>
-        <item name="materialButtonStyle">@style/AppTheme.AlertDialog.Button</item>
+    <style name="AppTheme.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="shapeAppearanceOverlay">@style/AppTheme.Shape.Dialog</item>
     </style>
 
-    <style name="AppTheme.AlertDialog.NonMaterial" parent="Theme.AppCompat.Dialog.Alert">
-        <item name="android:textColorPrimary">@android:color/primary_text_dark</item>
-        <item name="materialButtonStyle">@style/AppTheme.AlertDialog.Button</item>
-        <item name="colorControlActivated">@color/accent</item>
+    <style name="AppTheme.Shape.Dialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
     </style>
 
-    <style name="AppTheme.AlertDialog.Button" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
-        <item name="android:textColor">@color/accent</item>
+    <style name="AppTheme.AlertDialog.NonMaterial" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="colorControlActivated">@color/primary</item>
+        <item name="colorAccent">@color/primary</item>
     </style>
 
-    <style name="MageTheme" parent="Theme.MaterialComponents.NoActionBar">
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary_dark</item>
-        <item name="colorAccent">@color/accent</item>
-        <item name="colorOnPrimary">#ffffff</item>
-        <item name="colorSecondary">@color/accent</item>
-        <item name="colorOnSecondary">#000000</item>
-        <item name="colorPrimarySurface">@color/primary</item>
-        <item name="android:windowBackground">@color/primary</item>
-        <item name="android:statusBarColor">?attr/colorPrimarySurface</item>
-        <item name="android:navigationBarColor">?attr/colorPrimarySurface</item>
-        <item name="colorControlNormal">@color/accent</item>
-        <item name="colorButtonNormal">@color/accent</item>
-        <item name="android:textAppearanceButton">@style/MageTheme.TextAppearanceButton</item>
-        <item name="android:textColor">?attr/colorOnPrimary</item>
-
-        <item name="textAppearanceHeadline1">@style/MageTheme.TextAppearanceHeadline1</item>
-
-        <item name="android:colorControlActivated">?attr/colorAccent</item>
-        <item name="android:colorControlHighlight">?attr/colorAccent</item>
-
+    <style name="MageTheme" parent="AppTheme">
+        <item name="colorControlNormal">@color/on_surface_variant</item>
+        <item name="colorControlActivated">@color/primary</item>
         <item name="textInputStyle">@style/MageTheme.TextInputStyle</item>
-
-        <item name="android:windowActivityTransitions">true</item>
+        <item name="materialButtonStyle">@style/MageTheme.Button</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-
-        <item name="materialAlertDialogTheme">@style/AppTheme.AlertDialog</item>
     </style>
 
     <style name="MageTheme.Translucent" parent="MageTheme">
         <item name="android:windowIsTranslucent">true</item>
     </style>
 
-    <style name="MageTheme.TextAppearanceHeadline1" parent="TextAppearance.MaterialComponents.Headline1">
-        <item name="fontFamily">sans-serif-condensed-light</item>
-    </style>
-
-    <style name="MageTheme.TextInputStyle" parent="Widget.MaterialComponents.TextInputLayout.FilledBox">
-        <item name="hintTextColor">?attr/colorAccent</item>
-        <item name="boxCornerRadiusTopStart">16dp</item>
-        <item name="boxCornerRadiusTopEnd">16dp</item>
+    <style name="MageTheme.TextInputStyle" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
         <item name="boxStrokeColor">@color/mage_text_input_box_stroke</item>
-        <item name="boxBackgroundColor">?attr/colorPrimaryDark</item>
+        <item name="boxBackgroundColor">@color/surface_card</item>
+        <item name="hintTextColor">@color/primary</item>
     </style>
 
-    <style name="MageTheme.TextInputStyle.ExposedDropdownMenu" parent="Widget.MaterialComponents.TextInputLayout.FilledBox.ExposedDropdownMenu">
-        <item name="hintTextColor">?attr/colorAccent</item>
-        <item name="boxCornerRadiusTopStart">16dp</item>
-        <item name="boxCornerRadiusTopEnd">16dp</item>
+    <style name="MageTheme.TextInputStyle.ExposedDropdownMenu" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
         <item name="boxStrokeColor">@color/mage_text_input_box_stroke</item>
-        <item name="boxBackgroundColor">?attr/colorPrimaryDark</item>
+        <item name="boxBackgroundColor">@color/surface_card</item>
+        <item name="hintTextColor">@color/primary</item>
     </style>
 
-    <style name="MageTheme.Button" parent="Widget.MaterialComponents.Button">
-        <item name="tint">?attr/colorOnSecondary</item>
-        <item name="android:backgroundTint">?attr/colorSecondary</item>
-        <item name="android:textColor">?attr/colorOnSecondary</item>
-        <item name="iconTint">?attr/colorOnSecondary</item>
+    <style name="MageTheme.Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="MageTheme.TextAppearanceButton" parent="TextAppearance.MaterialComponents.Button">
-        <item name="android:textColor">?attr/colorOnSecondary</item>
+    <style name="AppTheme.TonalButton" parent="Widget.Material3.Button.TonalButton">
+        <item name="cornerRadius">16dp</item>
     </style>
 
-    <style name="StreamTheme" parent="Theme.MaterialComponents.Light.NoActionBar">
+    <style name="AppTheme.ConsoleStatusChip" parent="Widget.Material3.Chip.Assist">
+        <item name="chipMinHeight">28dp</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipBackgroundColor">@color/surface_card</item>
+        <item name="android:textColor">@color/on_surface</item>
+        <item name="android:textSize">12sp</item>
+        <item name="chipIconSize">10dp</item>
+        <item name="ensureMinTouchTargetSize">false</item>
+        <item name="android:clickable">false</item>
+    </style>
+
+    <style name="StreamTheme" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary_dark</item>
-        <item name="colorAccent">@color/accent</item>
         <item name="materialAlertDialogTheme">@style/AppTheme.AlertDialog</item>
         <item name="android:windowBackground">@color/stream_background</item>
     </style>

@@ -1,18 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#162d50</color>
-    <color name="primary_dark">#000128</color>
-    <color name="accent">#ffaaee</color>
+    <!-- Light palette -->
+    <color name="primary">#1F5FD6</color>
+    <color name="primary_dark">#174BAA</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#DCE6FF</color>
+    <color name="on_primary_container">#0A2A66</color>
+    <color name="accent">#1F5FD6</color>
 
+    <color name="surface_background">#F6F8FC</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_variant">#EEF2F8</color>
+    <color name="on_surface">#1A1C20</color>
+    <color name="on_surface_variant">#5B6270</color>
+    <color name="outline">#D5DBE5</color>
+
+    <color name="status_ready">#1FA35B</color>
+    <color name="status_standby">#F08C1A</color>
+    <color name="status_offline">#9AA3B2</color>
+    <color name="status_error">#D93A3A</color>
+
+    <color name="stage_top">#E8F0FF</color>
+    <color name="stage_bottom">#F7F9FD</color>
+
+    <!-- Stream screen stays dark -->
     <color name="stream_text">@android:color/white</color>
     <color name="stream_background">@android:color/black</color>
     <color name="stream_overlay_background">#77000000</color>
 
-    <color name="floating_action_button_speed_dial_background">#fafafa</color>
-    <color name="floating_action_button_speed_dial_tint">#333333</color>
+    <color name="floating_action_button_speed_dial_background">#DCE6FF</color>
+    <color name="floating_action_button_speed_dial_tint">#0A2A66</color>
 
     <color name="control_primary">#22ffffff</color>
     <color name="control_pressed">#88ffffff</color>
 
-    <color name="item_delete_background">#B71C1C</color>
+    <color name="item_delete_background">#D93A3A</color>
 </resources>
