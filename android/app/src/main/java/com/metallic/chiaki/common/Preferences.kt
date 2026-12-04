@@ -42,8 +42,16 @@ class Preferences(context: Context)
 		CODEC_H265_HDR("h265_hdr", R.string.preferences_codec_title_h265_hdr, com.metallic.chiaki.lib.Codec.CODEC_H265_HDR)
 	}
 
+	enum class OnScreenControlsStyle(val value: String, @StringRes val title: Int)
+	{
+		CLASSIC("classic", R.string.preferences_on_screen_controls_style_classic),
+		EDEN("eden", R.string.preferences_on_screen_controls_style_eden)
+	}
+
 	companion object
 	{
+		val onScreenControlsStyleDefault = OnScreenControlsStyle.CLASSIC
+		val onScreenControlsStyleAll = OnScreenControlsStyle.values()
 		val resolutionDefault = Resolution.RES_720P
 		val resolutionAll = Resolution.values()
 		val fpsDefault = FPS.FPS_60
@@ -96,6 +104,41 @@ class Preferences(context: Context)
 	var buttonHapticEnabled
 		get() = sharedPreferences.getBoolean(buttonHapticEnabledKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(buttonHapticEnabledKey, value).apply() }
+
+	val onScreenControlsStyleKey get() = resources.getString(R.string.preferences_on_screen_controls_style_key)
+	var onScreenControlsStyle
+		get() = onScreenControlsStyleAll.firstOrNull { it.value == sharedPreferences.getString(onScreenControlsStyleKey, onScreenControlsStyleDefault.value) } ?: onScreenControlsStyleDefault
+		set(value) { sharedPreferences.edit().putString(onScreenControlsStyleKey, value.value).apply() }
+
+	val edenScaleKey get() = resources.getString(R.string.preferences_eden_scale_key)
+	var edenScale
+		get() = sharedPreferences.getInt(edenScaleKey, 100)
+		set(value) { sharedPreferences.edit().putInt(edenScaleKey, value).apply() }
+
+	val edenOpacityKey get() = resources.getString(R.string.preferences_eden_opacity_key)
+	var edenOpacity
+		get() = sharedPreferences.getInt(edenOpacityKey, 70)
+		set(value) { sharedPreferences.edit().putInt(edenOpacityKey, value).apply() }
+
+	val edenSnapToGridKey get() = resources.getString(R.string.preferences_eden_snap_to_grid_key)
+	var edenSnapToGrid
+		get() = sharedPreferences.getBoolean(edenSnapToGridKey, false)
+		set(value) { sharedPreferences.edit().putBoolean(edenSnapToGridKey, value).apply() }
+
+	val edenGridSizeKey get() = resources.getString(R.string.preferences_eden_grid_size_key)
+	var edenGridSize
+		get() = sharedPreferences.getInt(edenGridSizeKey, 32)
+		set(value) { sharedPreferences.edit().putInt(edenGridSizeKey, value).apply() }
+
+	val edenDpadSlideKey get() = resources.getString(R.string.preferences_eden_dpad_slide_key)
+	var edenDpadSlide
+		get() = sharedPreferences.getBoolean(edenDpadSlideKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(edenDpadSlideKey, value).apply() }
+
+	val edenRelStickCenterKey get() = resources.getString(R.string.preferences_eden_rel_stick_center_key)
+	var edenRelStickCenter
+		get() = sharedPreferences.getBoolean(edenRelStickCenterKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(edenRelStickCenterKey, value).apply() }
 
 	val logVerboseKey get() = resources.getString(R.string.preferences_log_verbose_key)
 	var logVerbose

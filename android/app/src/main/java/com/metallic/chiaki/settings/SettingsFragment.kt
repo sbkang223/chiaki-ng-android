@@ -31,7 +31,28 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.rumbleEnabledKey -> preferences.rumbleEnabled
 		preferences.motionEnabledKey -> preferences.motionEnabled
 		preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled
+		preferences.edenSnapToGridKey -> preferences.edenSnapToGrid
+		preferences.edenDpadSlideKey -> preferences.edenDpadSlide
+		preferences.edenRelStickCenterKey -> preferences.edenRelStickCenter
 		else -> defValue
+	}
+
+	override fun getInt(key: String?, defValue: Int) = when(key)
+	{
+		preferences.edenScaleKey -> preferences.edenScale
+		preferences.edenOpacityKey -> preferences.edenOpacity
+		preferences.edenGridSizeKey -> preferences.edenGridSize
+		else -> defValue
+	}
+
+	override fun putInt(key: String?, value: Int)
+	{
+		when(key)
+		{
+			preferences.edenScaleKey -> preferences.edenScale = value
+			preferences.edenOpacityKey -> preferences.edenOpacity = value
+			preferences.edenGridSizeKey -> preferences.edenGridSize = value
+		}
 	}
 
 	override fun putBoolean(key: String?, value: Boolean)
@@ -43,6 +64,9 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 			preferences.rumbleEnabledKey -> preferences.rumbleEnabled = value
 			preferences.motionEnabledKey -> preferences.motionEnabled = value
 			preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled = value
+			preferences.edenSnapToGridKey -> preferences.edenSnapToGrid = value
+			preferences.edenDpadSlideKey -> preferences.edenDpadSlide = value
+			preferences.edenRelStickCenterKey -> preferences.edenRelStickCenter = value
 		}
 	}
 
@@ -52,6 +76,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.fpsKey -> preferences.fps.value
 		preferences.bitrateKey -> preferences.bitrate?.toString() ?: ""
 		preferences.codecKey -> preferences.codec.value
+		preferences.onScreenControlsStyleKey -> preferences.onScreenControlsStyle.value
 		preferences.backgroundGraceKey -> preferences.backgroundGraceSeconds.toString()
 		preferences.streamTimeoutKey -> preferences.streamTimeoutSeconds.toString()
 		else -> defValue
@@ -72,6 +97,11 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 				preferences.fps = fps
 			}
 			preferences.bitrateKey -> preferences.bitrate = value?.toIntOrNull()
+			preferences.onScreenControlsStyleKey ->
+			{
+				val style = Preferences.onScreenControlsStyleAll.firstOrNull { it.value == value } ?: return
+				preferences.onScreenControlsStyle = style
+			}
 			preferences.codecKey ->
 			{
 				val codec = Preferences.Codec.values().firstOrNull { it.value == value } ?: return
@@ -128,6 +158,25 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		viewModel.bitrateAuto.observe(this, Observer {
 			bitratePreference?.summaryProvider = bitrateSummaryProvider
 		})
+
+		val edenCategory = preferenceScreen.findPreference<PreferenceCategory>("category_eden")
+		edenCategory?.isVisible = preferences.onScreenControlsStyle == Preferences.OnScreenControlsStyle.EDEN
+		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_on_screen_controls_style_key))?.let {
+			it.entryValues = Preferences.onScreenControlsStyleAll.map { style -> style.value }.toTypedArray()
+			it.entries = Preferences.onScreenControlsStyleAll.map { style -> getString(style.title) }.toTypedArray()
+			it.setOnPreferenceChangeListener { _, newValue ->
+				edenCategory?.isVisible = newValue == Preferences.OnScreenControlsStyle.EDEN.value
+				true
+			}
+		}
+		preferenceScreen.findPreference<Preference>(getString(R.string.preferences_eden_reset_layout_key))?.setOnPreferenceClickListener {
+			com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+				.setMessage(R.string.eden_reset_layout_confirm)
+				.setPositiveButton(R.string.eden_reset_layout) { _, _ -> com.metallic.chiaki.touchcontrols.eden.EdenControlStore(context).resetAll() }
+				.setNegativeButton(android.R.string.cancel, null)
+				.show()
+			true
+		}
 
 		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_codec_key))?.let {
 			// HDR is only offered if the display can show it

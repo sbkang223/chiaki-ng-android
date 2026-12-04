@@ -49,6 +49,72 @@
             app:title="@string/preferences_button_haptic_enabled_title"
             app:summary="@string/preferences_button_haptic_enabled_summary"
             app:icon="@drawable/ic_button_haptic" />
+
+        <ListPreference
+            app:key="@string/preferences_on_screen_controls_style_key"
+            app:title="@string/preferences_on_screen_controls_style_title"
+            app:summary="%s"
+            app:defaultValue="classic"
+            app:icon="@drawable/ic_gamepad" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="category_eden"
+        app:iconSpaceReserved="false"
+        app:title="@string/preferences_category_title_eden">
+
+        <SeekBarPreference
+            app:key="@string/preferences_eden_scale_key"
+            app:title="@string/preferences_eden_scale_title"
+            app:min="50"
+            android:max="200"
+            app:defaultValue="100"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+
+        <SeekBarPreference
+            app:key="@string/preferences_eden_opacity_key"
+            app:title="@string/preferences_eden_opacity_title"
+            app:min="10"
+            android:max="100"
+            app:defaultValue="70"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            app:key="@string/preferences_eden_snap_to_grid_key"
+            app:title="@string/preferences_eden_snap_to_grid_title"
+            app:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+        <SeekBarPreference
+            app:key="@string/preferences_eden_grid_size_key"
+            app:title="@string/preferences_eden_grid_size_title"
+            app:min="8"
+            android:max="128"
+            app:defaultValue="32"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            app:key="@string/preferences_eden_dpad_slide_key"
+            app:title="@string/preferences_eden_dpad_slide_title"
+            app:summary="@string/preferences_eden_dpad_slide_summary"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            app:key="@string/preferences_eden_rel_stick_center_key"
+            app:title="@string/preferences_eden_rel_stick_center_title"
+            app:summary="@string/preferences_eden_rel_stick_center_summary"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            app:key="@string/preferences_eden_reset_layout_key"
+            app:title="@string/eden_reset_layout"
+            app:summary="@string/preferences_eden_reset_layout_summary"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory

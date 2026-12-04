@@ -17,6 +17,11 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	/** The physical gamepad that was used last, for rumble and lightbar feedback. */
 	val feedback = ControllerFeedback()
 
+	/** Set by the Eden pad: lets a bound physical button run a macro instead of its own function. */
+	var macroTrigger: com.metallic.chiaki.touchcontrols.eden.MacroTrigger? = null
+	private var l2MacroTaken = false
+	private var r2MacroTaken = false
+
 	private fun trackDevice(event: InputEvent)
 	{
 		val source = event.source
@@ -137,6 +142,15 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		if(event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP)
 			return false
 
+		macroTrigger?.let { trigger ->
+			val taken = if(event.action == KeyEvent.ACTION_DOWN)
+				trigger.onMacroButtonDown(event.keyCode)
+			else
+				trigger.onMacroButtonUp(event.keyCode)
+			if(taken)
+				return true
+		}
+
 		when(event.keyCode)
 		{
 			KeyEvent.KEYCODE_BUTTON_L2 -> {
@@ -197,6 +211,24 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		motionControllerState.rightY = event.getAxisValue(MotionEvent.AXIS_RZ).signedAxis()
 		motionControllerState.l2State = event.getAxisValue(MotionEvent.AXIS_LTRIGGER).unsignedAxis()
 		motionControllerState.r2State = event.getAxisValue(MotionEvent.AXIS_RTRIGGER).unsignedAxis()
+		// Analog triggers count as pressed past half, so a macro can be bound to them
+		macroTrigger?.let { trigger ->
+			fun check(keyCode: Int, axis: Int, taken: Boolean): Boolean
+			{
+				val pressed = event.getAxisValue(axis) > 0.5f
+				if(pressed && !taken)
+					return trigger.onMacroButtonDown(keyCode)
+				if(!pressed && taken)
+					trigger.onMacroButtonUp(keyCode)
+				return pressed && taken
+			}
+			l2MacroTaken = check(KeyEvent.KEYCODE_BUTTON_L2, MotionEvent.AXIS_LTRIGGER, l2MacroTaken)
+			r2MacroTaken = check(KeyEvent.KEYCODE_BUTTON_R2, MotionEvent.AXIS_RTRIGGER, r2MacroTaken)
+			if(l2MacroTaken)
+				motionControllerState.l2State = 0U
+			if(r2MacroTaken)
+				motionControllerState.r2State = 0U
+		}
 		motionControllerState.buttons = motionControllerState.buttons.let {
 			val dpadX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
 			val dpadY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)

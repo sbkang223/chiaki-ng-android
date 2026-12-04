@@ -77,6 +77,18 @@ class StreamActivity : AppCompatActivity()
 		binding = ActivityStreamBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 
+		if(savedInstanceState == null)
+		{
+			val padFragment: Fragment =
+				if(Preferences(this).onScreenControlsStyle == Preferences.OnScreenControlsStyle.EDEN)
+					com.metallic.chiaki.touchcontrols.eden.EdenTouchControlsFragment()
+				else
+					DefaultTouchControlsFragment()
+			supportFragmentManager.beginTransaction()
+				.replace(R.id.controlsFragment, padFragment)
+				.commitNow()
+		}
+
 		if(connectInfo.ps5 && connectInfo.videoProfile.codec == com.metallic.chiaki.lib.Codec.CODEC_H265_HDR)
 			window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_HDR
 

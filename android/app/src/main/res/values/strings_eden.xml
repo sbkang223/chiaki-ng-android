@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings -->
+    <string name="preferences_on_screen_controls_style_key">on_screen_controls_style</string>
+    <string name="preferences_on_screen_controls_style_title">On-screen pad style</string>
+    <string name="preferences_on_screen_controls_style_classic">Classic</string>
+    <string name="preferences_on_screen_controls_style_eden">Eden (free layout, macros)</string>
+    <string name="preferences_category_title_eden">Eden pad</string>
+    <string name="preferences_eden_scale_key">eden_scale</string>
+    <string name="preferences_eden_scale_title">Pad size (%)</string>
+    <string name="preferences_eden_opacity_key">eden_opacity</string>
+    <string name="preferences_eden_opacity_title">Pad opacity (%)</string>
+    <string name="preferences_eden_snap_to_grid_key">eden_snap_to_grid</string>
+    <string name="preferences_eden_snap_to_grid_title">Snap to grid while editing</string>
+    <string name="preferences_eden_grid_size_key">eden_grid_size</string>
+    <string name="preferences_eden_grid_size_title">Grid size (px)</string>
+    <string name="preferences_eden_dpad_slide_key">eden_dpad_slide</string>
+    <string name="preferences_eden_dpad_slide_title">Slide across the D-pad</string>
+    <string name="preferences_eden_dpad_slide_summary">Change direction without lifting the finger</string>
+    <string name="preferences_eden_rel_stick_center_key">eden_rel_stick_center</string>
+    <string name="preferences_eden_rel_stick_center_title">Relative stick centre</string>
+    <string name="preferences_eden_rel_stick_center_summary">The stick centres where the finger lands</string>
+    <string name="preferences_eden_reset_layout_key">eden_reset_layout</string>
+    <string name="preferences_eden_reset_layout_summary">Put every control back at its default place. Macros are kept.</string>
+
+    <!-- Pad menus -->
+    <string name="eden_settings">Pad settings</string>
+    <string name="eden_edit_layout">Edit layout</string>
+    <string name="eden_buttons">Show or hide buttons</string>
+    <string name="eden_size_opacity">Size and opacity</string>
+    <string name="eden_macros">Macros</string>
+    <string name="eden_bindings">Gamepad buttons to macros</string>
+    <string name="eden_reset_layout">Reset layout</string>
+    <string name="eden_reset_layout_confirm">Put every control back at its default place? Your macros are kept.</string>
+    <string name="eden_done">Done</string>
+    <string name="eden_edit_hint">Drag to move · tap to resize</string>
+    <string name="eden_size">Control size</string>
+    <string name="eden_scale_format">%d%%</string>
+    <string name="eden_save">Save</string>
+    <string name="eden_touchpad">Touchpad</string>
+    <string name="eden_left_stick">Left stick</string>
+    <string name="eden_right_stick">Right stick</string>
+    <string name="eden_dpad">D-pad</string>
+
+    <!-- Macros -->
+    <string name="eden_macro_title">Macro %1$s</string>
+    <string name="eden_macro_empty">Empty</string>
+    <string name="eden_macro_summary">%1$d steps, %2$d ms</string>
+    <string name="eden_macro_repeat">Repeat while held</string>
+    <string name="eden_macro_record">Record</string>
+    <string name="eden_macro_append">Append</string>
+    <string name="eden_macro_add_step">+ Step</string>
+    <string name="eden_macro_test">Test</string>
+    <string name="eden_macro_clear">Clear</string>
+    <string name="eden_macro_stop">Stop</string>
+    <string name="eden_macro_recording_status">Recording %1$s · %2$d steps</string>
+    <string name="eden_macro_step_format">%1$d. %2$s · wait %3$d ms · hold %4$d ms</string>
+    <string name="eden_macro_step_title">Step %1$d</string>
+    <string name="eden_macro_delay">Wait before (ms)</string>
+    <string name="eden_macro_hold">Hold for (ms)</string>
+    <string name="eden_macro_delete_step">Delete</string>
+    <string name="eden_binding_none">None</string>
+</resources>
