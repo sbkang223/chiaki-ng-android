@@ -38,6 +38,12 @@ object UpdateManager
 	/** Releases are published here by .github/workflows/build-android.yml */
 	const val REPO = "sbkang223/chiaki-ng-android"
 
+	/**
+	 * The first release whose versionCode follows the tag. Older releases all have versionCode 12, which Android
+	 * refuses to install as an update, so they are never offered.
+	 */
+	private val FIRST_UPDATABLE = AppVersion(1, 10, 1, 3, false)
+
 	private const val CONNECT_TIMEOUT_MS = 10_000
 	private const val READ_TIMEOUT_MS = 20_000
 	const val ACTION_INSTALL_RESULT = "com.metallic.chiaki.update.INSTALL_RESULT"
@@ -88,6 +94,8 @@ object UpdateManager
 				continue
 			val tag = r.optString("tag_name")
 			val version = AppVersion.parse(tag) ?: continue
+			if(version < FIRST_UPDATABLE)
+				continue
 			if(tag.startsWith("android-").not())
 				continue // only this app's releases, the repository carries the upstream tags as well
 			val assets = r.optJSONArray("assets") ?: continue
