@@ -82,7 +82,8 @@ class Preferences(context: Context)
 
 		val onScreenControlsStyleDefault = OnScreenControlsStyle.CLASSIC
 		val onScreenControlsStyleAll = OnScreenControlsStyle.values()
-		val resolutionDefault = Resolution.RES_720P
+		// 1080p: a regular PS4 can't do it and the library downgrades to 720p on its own
+		val resolutionDefault = Resolution.RES_1080P
 		val resolutionAll = Resolution.values()
 		val fpsDefault = FPS.FPS_60
 		val fpsAll = FPS.values()

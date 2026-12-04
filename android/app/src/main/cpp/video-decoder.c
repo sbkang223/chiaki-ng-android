@@ -13,16 +13,20 @@
 
 #define INPUT_BUFFER_TIMEOUT_MS 10
 #define OUTPUT_BUFFER_TIMEOUT_US 50000
+// Once part of a frame is in the codec, keep waiting this many more input timeouts for the rest instead of
+// giving up and leaving a truncated frame behind
+#define INPUT_BUFFER_PARTIAL_FRAME_RETRIES 3
 
 static void *android_chiaki_video_decoder_output_thread_func(void *user);
 
-ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *decoder, ChiakiLog *log, int32_t target_width, int32_t target_height, ChiakiCodec codec)
+ChiakiErrorCode android_chiaki_video_decoder_init(AndroidChiakiVideoDecoder *decoder, ChiakiLog *log, int32_t target_width, int32_t target_height, int32_t target_fps, ChiakiCodec codec)
 {
 	decoder->log = log;
 	decoder->codec = NULL;
 	decoder->timestamp_cur = 0;
 	decoder->target_width = target_width;
 	decoder->target_height = target_height;
+	decoder->target_fps = target_fps;
 	decoder->target_codec = codec;
 	decoder->shutdown_output = false;
 	return chiaki_mutex_init(&decoder->codec_mutex, false);
@@ -115,7 +119,10 @@ void android_chiaki_video_decoder_set_surface(AndroidChiakiVideoDecoder *decoder
 	// codecs that don't know them ignore them.
 	AMediaFormat_setInt32(format, "low-latency", 1);
 	AMediaFormat_setInt32(format, "priority", 0); // realtime
-	AMediaFormat_setInt32(format, "operating-rate", 120);
+	// Twice the stream frame rate is enough headroom; a fixed high value only makes the decoder clock up for nothing
+	int32_t fps = decoder->target_fps > 0 ? decoder->target_fps : 60;
+	AMediaFormat_setInt32(format, "operating-rate", fps * 2);
+	AMediaFormat_setInt32(format, "frame-rate", fps);
 	AMediaFormat_setInt32(format, "vendor.qti-ext-dec-low-latency.enable", 1);
 
 	media_status_t r = AMediaCodec_configure(decoder->codec, format, decoder->window, NULL, 0);
@@ -167,12 +174,21 @@ bool android_chiaki_video_decoder_video_sample(uint8_t *buf, size_t buf_size, in
 		goto beach;
 	}
 
+	bool frame_started = false;
+	int partial_retries = 0;
 	while(buf_size > 0)
 	{
 		ssize_t codec_buf_index = AMediaCodec_dequeueInputBuffer(decoder->codec, INPUT_BUFFER_TIMEOUT_MS * 1000);
 		if(codec_buf_index < 0)
 		{
-			CHIAKI_LOGE(decoder->log, "Failed to get input buffer");
+			if(frame_started && codec_buf_index == AMEDIACODEC_INFO_TRY_AGAIN_LATER && partial_retries < INPUT_BUFFER_PARTIAL_FRAME_RETRIES)
+			{
+				// The codec already has the start of this frame. Dropping the rest would leave it a truncated frame
+				// that corrupts the picture until the next key frame, so give it a little longer.
+				partial_retries++;
+				continue;
+			}
+			CHIAKI_LOGE(decoder->log, "Failed to get input buffer%s", frame_started ? " (frame is only partly queued)" : "");
 			r = false;
 			goto beach;
 		}
@@ -186,11 +202,15 @@ bool android_chiaki_video_decoder_video_sample(uint8_t *buf, size_t buf_size, in
 			codec_sample_size = codec_buf_size;
 		}
 		memcpy(codec_buf, buf, codec_sample_size);
-		media_status_t r = AMediaCodec_queueInputBuffer(decoder->codec, (size_t)codec_buf_index, 0, codec_sample_size, decoder->timestamp_cur++, 0); // timestamp just raised by 1 for maximum realtime
-		if(r != AMEDIA_OK)
+		media_status_t queue_status = AMediaCodec_queueInputBuffer(decoder->codec, (size_t)codec_buf_index, 0, codec_sample_size, decoder->timestamp_cur++, 0); // timestamp just raised by 1 for maximum realtime
+		if(queue_status != AMEDIA_OK)
 		{
-			CHIAKI_LOGE(decoder->log, "AMediaCodec_queueInputBuffer() failed: %d", (int)r);
+			// Report the frame as not processed so the receiver treats it as lost and asks for a key frame
+			CHIAKI_LOGE(decoder->log, "AMediaCodec_queueInputBuffer() failed: %d", (int)queue_status);
+			r = false;
+			goto beach;
 		}
+		frame_started = true;
 		buf += codec_sample_size;
 		buf_size -= codec_sample_size;
 
