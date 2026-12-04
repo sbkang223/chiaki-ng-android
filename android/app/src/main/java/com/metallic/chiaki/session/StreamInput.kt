@@ -88,6 +88,11 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
 		a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0])
 
+	// Three sensors at 250 Hz each would send ~500 packets/s upstream even while idle, which queues button presses
+	// behind motion data on a slow uplink. Values are always stored, but pushed to the console at most ~100 Hz.
+	private val sensorEmitIntervalNs = 10_000_000L
+	private var lastSensorEmitNs = 0L
+
 	private val sensorEventListener = object: SensorEventListener {
 		override fun onSensorChanged(event: SensorEvent)
 		{
@@ -115,6 +120,10 @@ class StreamInput(val context: Context, val preferences: Preferences)
 				}
 				else -> return
 			}
+			val now = event.timestamp
+			if(now - lastSensorEmitNs < sensorEmitIntervalNs)
+				return
+			lastSensorEmitNs = now
 			controllerStateUpdated()
 		}
 
@@ -125,7 +134,7 @@ class StreamInput(val context: Context, val preferences: Preferences)
 		@OnLifecycleEvent(Lifecycle.Event.ON_RESUME)
 		fun onResume()
 		{
-			val samplingPeriodUs = 4000
+			val samplingPeriodUs = 10000
 			val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
 			listOfNotNull(
 				sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER),
