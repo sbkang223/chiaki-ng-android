@@ -167,13 +167,16 @@ object PadPainter
 		val bmp = newBitmap(size, size)
 		val c = Canvas(bmp)
 		val s = size.toFloat()
-		val key = s * 0.36f
-		val long = s * 0.40f
+		// Keys stay clear of each other: the inner end sits past half a key width plus a gap from the centre
+		val key = s * 0.30f
+		val gap = s * 0.05f
+		val inner = key / 2f + gap
+		val outer = s * 0.49f
 		val cx = s / 2f
 		val cy = s / 2f
 		val corner = key * 0.28f
-		// centre disc ties the keys together
-		c.drawCircle(cx, cy, s * 0.17f, bodyPaint(0f, s, false))
+		// small centre disc, clear of the keys
+		c.drawCircle(cx, cy, inner * 0.55f, bodyPaint(0f, s, false))
 		fun drawKey(rect: RectF, lit: Boolean, dx: Float, dy: Float)
 		{
 			c.drawRoundRect(rect, corner, corner, bodyPaint(rect.top, rect.bottom, lit))
@@ -198,10 +201,10 @@ object PadPainter
 			}
 			c.drawPath(path, g)
 		}
-		drawKey(RectF(cx - key / 2f, 0f + s * 0.02f, cx + key / 2f, long + s * 0.02f - s * 0.04f), mask and 1 != 0, 0f, -1f)
-		drawKey(RectF(cx - key / 2f, s - long - s * 0.02f + s * 0.04f, cx + key / 2f, s - s * 0.02f), mask and 2 != 0, 0f, 1f)
-		drawKey(RectF(s * 0.02f, cy - key / 2f, long + s * 0.02f - s * 0.04f, cy + key / 2f), mask and 4 != 0, -1f, 0f)
-		drawKey(RectF(s - long - s * 0.02f + s * 0.04f, cy - key / 2f, s - s * 0.02f, cy + key / 2f), mask and 8 != 0, 1f, 0f)
+		drawKey(RectF(cx - key / 2f, cy - outer, cx + key / 2f, cy - inner), mask and 1 != 0, 0f, -1f)
+		drawKey(RectF(cx - key / 2f, cy + inner, cx + key / 2f, cy + outer), mask and 2 != 0, 0f, 1f)
+		drawKey(RectF(cx - outer, cy - key / 2f, cx - inner, cy + key / 2f), mask and 4 != 0, -1f, 0f)
+		drawKey(RectF(cx + inner, cy - key / 2f, cx + outer, cy + key / 2f), mask and 8 != 0, 1f, 0f)
 		return bmp
 	}
 
