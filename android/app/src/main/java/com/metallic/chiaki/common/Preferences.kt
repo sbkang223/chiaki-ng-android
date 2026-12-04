@@ -50,6 +50,36 @@ class Preferences(context: Context)
 
 	companion object
 	{
+		val LANGUAGES = listOf("en", "ko")
+
+		/** Korean if the phone is set to Korean, English for every other phone language. */
+		fun systemLanguage(context: Context): String
+		{
+			// the app's own language override must not leak into this, so ask for the phone's locales
+			val locales =
+				if(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
+					context.getSystemService(android.app.LocaleManager::class.java)?.systemLocales
+				else
+					android.content.res.Resources.getSystem().configuration.locales
+			return if(locales?.takeIf { !it.isEmpty }?.get(0)?.language == "ko") "ko" else "en"
+		}
+
+		/** Applies the language chosen in the settings (the phone's language if supported, otherwise English, until changed) to the whole app. */
+		fun applyLanguage(context: Context, language: String)
+		{
+			if(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
+			{
+				// AppCompatDelegate cannot do this before an activity exists, so go to the system directly
+				val manager = context.getSystemService(android.app.LocaleManager::class.java)
+				val locales = android.os.LocaleList.forLanguageTags(language)
+				if(manager != null && manager.applicationLocales != locales)
+					manager.applicationLocales = locales
+			}
+			else
+				androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
+					androidx.core.os.LocaleListCompat.forLanguageTags(language))
+		}
+
 		val onScreenControlsStyleDefault = OnScreenControlsStyle.CLASSIC
 		val onScreenControlsStyleAll = OnScreenControlsStyle.values()
 		val resolutionDefault = Resolution.RES_720P
@@ -144,6 +174,29 @@ class Preferences(context: Context)
 	var pipEnabled
 		get() = sharedPreferences.getBoolean(pipEnabledKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(pipEnabledKey, value).apply() }
+
+	val packetLossMaxKey get() = resources.getString(R.string.preferences_packet_loss_max_key)
+	/** Packet loss in percent the console is told about before it lowers its bitrate. 0 = never */
+	var packetLossMaxPercent
+		get() = sharedPreferences.getString(packetLossMaxKey, "5")?.toIntOrNull() ?: 5
+		set(value) { sharedPreferences.edit().putString(packetLossMaxKey, value.toString()).apply() }
+
+	val idrOnFecFailureKey get() = resources.getString(R.string.preferences_idr_on_fec_failure_key)
+	var idrOnFecFailure
+		get() = sharedPreferences.getBoolean(idrOnFecFailureKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(idrOnFecFailureKey, value).apply() }
+
+	val consoleKeyboardKey get() = resources.getString(R.string.preferences_console_keyboard_key)
+	var consoleKeyboard
+		get() = sharedPreferences.getBoolean(consoleKeyboardKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(consoleKeyboardKey, value).apply() }
+
+	fun applyLanguage() = applyLanguage(appContext, language)
+
+	val languageKey get() = resources.getString(R.string.preferences_language_key)
+	var language: String
+		get() = sharedPreferences.getString(languageKey, null)?.takeIf { it in LANGUAGES } ?: systemLanguage(appContext)
+		set(value) { sharedPreferences.edit().putString(languageKey, value).apply() }
 
 	val sleepOnExitKey get() = resources.getString(R.string.preferences_sleep_on_exit_key)
 	var sleepOnExit

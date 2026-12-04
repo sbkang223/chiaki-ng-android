@@ -22,6 +22,17 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:key="category_language"
+        app:iconSpaceReserved="false"
+        app:title="@string/preferences_category_title_language">
+        <ListPreference
+            app:key="@string/preferences_language_key"
+            app:title="@string/preferences_language_title"
+            app:summary="%s"
+            app:icon="@drawable/ic_language" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:key="category_controls"
         app:iconSpaceReserved="false"
         app:title="@string/preferences_category_title_controls">
@@ -155,6 +166,26 @@
             app:title="@string/preferences_stream_timeout_title"
             app:summary="%s"
             app:icon="@drawable/ic_timer"/>
+
+        <ListPreference
+            app:key="@string/preferences_packet_loss_max_key"
+            app:title="@string/preferences_packet_loss_max_title"
+            app:summary="%s"
+            app:icon="@drawable/ic_timer"/>
+
+        <SwitchPreferenceCompat
+            app:key="@string/preferences_idr_on_fec_failure_key"
+            app:title="@string/preferences_idr_on_fec_failure_title"
+            app:summary="@string/preferences_idr_on_fec_failure_summary"
+            app:defaultValue="true"
+            app:icon="@drawable/ic_codec" />
+
+        <SwitchPreferenceCompat
+            app:key="@string/preferences_console_keyboard_key"
+            app:title="@string/preferences_console_keyboard_title"
+            app:summary="@string/preferences_console_keyboard_summary"
+            app:defaultValue="true"
+            app:icon="@drawable/ic_background" />
 
         <SwitchPreferenceCompat
             app:key="@string/preferences_pip_key"

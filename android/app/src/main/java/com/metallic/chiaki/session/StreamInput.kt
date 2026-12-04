@@ -71,6 +71,23 @@ class StreamInput(val context: Context, val preferences: Preferences)
 
 	private val swapCrossMoon = preferences.swapCrossMoon
 
+	// Orientation comes from the absolute rotation vector. The console can ask to re-center it: the rotation at
+	// that moment becomes the new "straight ahead". Quaternions as (w, x, y, z).
+	private var lastRotation = floatArrayOf(1f, 0f, 0f, 0f)
+	private var rotationOrigin = floatArrayOf(1f, 0f, 0f, 0f) // inverse of the rotation at the last reset
+
+	fun resetMotion()
+	{
+		val q = lastRotation
+		rotationOrigin = floatArrayOf(q[0], -q[1], -q[2], -q[3])
+	}
+
+	private fun quatMul(a: FloatArray, b: FloatArray) = floatArrayOf(
+		a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
+		a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
+		a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
+		a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0])
+
 	private val sensorEventListener = object: SensorEventListener {
 		override fun onSensorChanged(event: SensorEvent)
 		{
@@ -89,10 +106,12 @@ class StreamInput(val context: Context, val preferences: Preferences)
 				Sensor.TYPE_ROTATION_VECTOR -> {
 					val q = floatArrayOf(0f, 0f, 0f, 0f)
 					SensorManager.getQuaternionFromVector(q, event.values)
-					sensorControllerState.orientX = q[2]
-					sensorControllerState.orientY = q[3]
-					sensorControllerState.orientZ = q[1]
-					sensorControllerState.orientW = q[0]
+					lastRotation = q
+					val r = quatMul(rotationOrigin, q)
+					sensorControllerState.orientX = r[2]
+					sensorControllerState.orientY = r[3]
+					sensorControllerState.orientZ = r[1]
+					sensorControllerState.orientW = r[0]
 				}
 				else -> return
 			}

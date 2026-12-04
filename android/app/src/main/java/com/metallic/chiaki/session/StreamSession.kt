@@ -76,6 +76,21 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 	private val _ledState = MutableLiveData<LedEvent>()
 	val ledState: LiveData<LedEvent> get() = _ledState
 
+	/** Scales the console's rumble to the haptic intensity set in its system settings (0..1). */
+	@Volatile private var rumbleMultiplier = 1.0f
+
+	private val _motionReset = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+	/** The console asks to re-center motion controls. */
+	val motionReset: kotlinx.coroutines.flow.SharedFlow<Unit> get() = _motionReset
+
+	private val _keyboard = kotlinx.coroutines.flow.MutableSharedFlow<KeyboardEvent>(extraBufferCapacity = 16)
+	/** The console opens, edits or closes its text input. */
+	val keyboard: kotlinx.coroutines.flow.SharedFlow<KeyboardEvent> get() = _keyboard
+
+	fun keyboardSetText(text: String) { synchronized(lock) { nativeSession?.keyboardSetText(text) } }
+	fun keyboardAccept() { synchronized(lock) { nativeSession?.keyboardAccept() } }
+	fun keyboardReject() { synchronized(lock) { nativeSession?.keyboardReject() } }
+
 	@Volatile private var surface: Surface? = null
 
 	private var connected = false // main thread
@@ -305,7 +320,20 @@ class StreamSession(context: Context, val connectInfo: ConnectInfo, val logManag
 			is ConnectedEvent -> postState(gen, StreamStateConnected)
 			is QuitEvent -> postState(gen, StreamStateQuit(event.reason, event.reasonString))
 			is LoginPinRequestEvent -> postState(gen, StreamStateLoginPinRequest(event.pinIncorrect))
-			is RumbleEvent -> _rumbleState.postValue(event)
+			is RumbleEvent ->
+			{
+				val m = rumbleMultiplier
+				_rumbleState.postValue(RumbleEvent((event.left.toInt() * m).toInt().toUByte(), (event.right.toInt() * m).toInt().toUByte()))
+			}
+			is HapticIntensityEvent -> rumbleMultiplier = when(event.level)
+			{
+				0 -> 0.0f
+				2 -> 0.5f
+				3 -> 0.33f
+				else -> 1.0f
+			}
+			is MotionResetEvent -> _motionReset.tryEmit(Unit)
+			is KeyboardEvent -> _keyboard.tryEmit(event)
 			is LedEvent -> _ledState.postValue(event)
 		}
 	}

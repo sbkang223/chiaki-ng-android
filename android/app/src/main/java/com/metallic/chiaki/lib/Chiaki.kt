@@ -73,7 +73,13 @@ data class ConnectInfo(
 	/** Set to connect through PSN (over the internet) instead of directly to [host] */
 	val psn: PsnConnectInfo? = null,
 	/** Consider the connection lost when nothing is received for this long (ms), 0 to never */
-	val streamTimeoutMs: Int = 5000
+	val streamTimeoutMs: Int = 5000,
+	/** Fraction of lost packets (0..1) the console is told about before it lowers its bitrate, 0 to never */
+	val packetLossMax: Float = 0.05f,
+	/** Ask the console for a key frame when a video frame could not be repaired */
+	val idrOnFecFailure: Boolean = true,
+	/** Let the console open its text input on this device */
+	val enableKeyboard: Boolean = true
 ): Parcelable
 
 @Parcelize
@@ -109,6 +115,9 @@ private class ChiakiNative
 		@JvmStatic external fun sessionRequestIdr(ptr: Long)
 		@JvmStatic external fun sessionGoHome(ptr: Long): Int
 		@JvmStatic external fun sessionGotoBed(ptr: Long): Int
+		@JvmStatic external fun sessionKeyboardSetText(ptr: Long, text: ByteArray): Int
+		@JvmStatic external fun sessionKeyboardAccept(ptr: Long): Int
+		@JvmStatic external fun sessionKeyboardReject(ptr: Long): Int
 		@JvmStatic external fun sessionGetStats(ptr: Long): DoubleArray?
 		@JvmStatic external fun discoveryServiceCreate(result: CreateResult, options: DiscoveryServiceOptions, javaService: DiscoveryService)
 		@JvmStatic external fun discoveryServiceFree(ptr: Long)
@@ -348,6 +357,11 @@ data class LoginPinRequestEvent(val pinIncorrect: Boolean): Event()
 data class QuitEvent(val reason: QuitReason, val reasonString: String?): Event()
 data class RumbleEvent(val left: UByte, val right: UByte): Event()
 data class LedEvent(val red: Int, val green: Int, val blue: Int): Event()
+/** [level]: 0 = off, 1 = strong, 2 = medium, 3 = weak (the console's haptic intensity setting) */
+data class HapticIntensityEvent(val level: Int): Event()
+object MotionResetEvent: Event()
+enum class KeyboardEventKind { OPEN, TEXT_CHANGE, REMOTE_CLOSE }
+data class KeyboardEvent(val kind: KeyboardEventKind, val text: String?): Event()
 
 class CreateError(val errorCode: ErrorCode): Exception("Failed to create a native object: $errorCode")
 
@@ -405,6 +419,10 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, h
 	fun goHome() = ErrorCode(ChiakiNative.sessionGoHome(nativePtr))
 	fun gotoBed() = ErrorCode(ChiakiNative.sessionGotoBed(nativePtr))
 
+	fun keyboardSetText(text: String) = ErrorCode(ChiakiNative.sessionKeyboardSetText(nativePtr, text.toByteArray(Charsets.UTF_8)))
+	fun keyboardAccept() = ErrorCode(ChiakiNative.sessionKeyboardAccept(nativePtr))
+	fun keyboardReject() = ErrorCode(ChiakiNative.sessionKeyboardReject(nativePtr))
+
 	fun requestIdr()
 	{
 		if(nativePtr != 0L)
@@ -434,6 +452,22 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, h
 	private fun eventLed(red: Int, green: Int, blue: Int)
 	{
 		event(LedEvent(red and 0xff, green and 0xff, blue and 0xff))
+	}
+
+	private fun eventHapticIntensity(level: Int)
+	{
+		event(HapticIntensityEvent(level))
+	}
+
+	private fun eventMotionReset()
+	{
+		event(MotionResetEvent)
+	}
+
+	private fun eventKeyboard(kind: Int, text: ByteArray?)
+	{
+		val k = KeyboardEventKind.values().getOrNull(kind) ?: return
+		event(KeyboardEvent(k, text?.toString(Charsets.UTF_8)))
 	}
 
 	private fun eventRumble(left: Int, right: Int)

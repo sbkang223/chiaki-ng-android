@@ -34,6 +34,8 @@ import com.metallic.chiaki.databinding.ActivityStreamBinding
 import com.metallic.chiaki.lib.ConnectInfo
 import com.metallic.chiaki.lib.ConnectVideoProfile
 import com.metallic.chiaki.lib.ControllerState
+import com.metallic.chiaki.lib.KeyboardEvent
+import com.metallic.chiaki.lib.KeyboardEventKind
 import com.metallic.chiaki.session.*
 import com.metallic.chiaki.touchcontrols.DefaultTouchControlsFragment
 import com.metallic.chiaki.touchcontrols.TouchControlsFragment
@@ -41,6 +43,9 @@ import com.metallic.chiaki.touchcontrols.TouchpadOnlyFragment
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.InputMethodManager
 import kotlin.math.min
 
 private sealed class DialogContents
@@ -160,6 +165,9 @@ class StreamActivity : AppCompatActivity()
 		viewModel.session.state.observe(this, Observer { this.stateChanged(it) })
 		adjustStreamViewAspect()
 		binding.surfaceView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePipParams() }
+
+		viewModel.session.motionReset.onEach { viewModel.input.resetMotion() }.launchIn(lifecycleScope)
+		viewModel.session.keyboard.onEach { handleKeyboardEvent(it) }.launchIn(lifecycleScope)
 
 		viewModel.session.ledState.observe(this, Observer {
 			viewModel.input.feedback.setLightbar(it.red, it.green, it.blue)
@@ -305,6 +313,64 @@ class StreamActivity : AppCompatActivity()
 			}
 			updateStatsPolling()
 			hideSystemUI()
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Console text input: the console opens a text field, what is typed here goes back to it
+	// ---------------------------------------------------------------------------------------------
+
+	private var keyboardDialog: androidx.appcompat.app.AlertDialog? = null
+	private var keyboardEdit: EditText? = null
+	private var applyingConsoleText = false
+
+	private fun setKeyboardText(text: String)
+	{
+		val edit = keyboardEdit ?: return
+		if(edit.text.toString() == text)
+			return
+		applyingConsoleText = true
+		edit.setText(text)
+		edit.setSelection(edit.text.length)
+		applyingConsoleText = false
+	}
+
+	private fun handleKeyboardEvent(event: KeyboardEvent)
+	{
+		when(event.kind)
+		{
+			KeyboardEventKind.OPEN ->
+			{
+				keyboardDialog?.dismiss()
+				val edit = EditText(this)
+				keyboardEdit = edit
+				edit.setSingleLine(false)
+				edit.addTextChangedListener(object: TextWatcher {
+					override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+					override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+					override fun afterTextChanged(s: Editable?)
+					{
+						if(!applyingConsoleText)
+							viewModel.session.keyboardSetText(s?.toString() ?: "")
+					}
+				})
+				val dialog = MaterialAlertDialogBuilder(this)
+					.setTitle(R.string.stream_keyboard_title)
+					.setView(edit)
+					.setPositiveButton(android.R.string.ok) { _, _ -> viewModel.session.keyboardAccept() }
+					.setNegativeButton(android.R.string.cancel) { _, _ -> viewModel.session.keyboardReject() }
+					.setOnCancelListener { viewModel.session.keyboardReject() }
+					.create()
+				dialog.setOnDismissListener { if(keyboardDialog === dialog) { keyboardDialog = null; keyboardEdit = null } }
+				keyboardDialog = dialog
+				dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+				dialog.show()
+				setKeyboardText(event.text ?: "")
+				edit.requestFocus()
+				(getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+			}
+			KeyboardEventKind.TEXT_CHANGE -> setKeyboardText(event.text ?: "")
+			KeyboardEventKind.REMOTE_CLOSE -> keyboardDialog?.dismiss()
 		}
 	}
 

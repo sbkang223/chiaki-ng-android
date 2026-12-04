@@ -1,0 +1,49 @@
+<resources>
+    <string name="preferences_on_screen_controls_style_title">화면 패드 스타일</string>
+    <string name="preferences_on_screen_controls_style_classic">클래식</string>
+    <string name="preferences_on_screen_controls_style_eden">Eden (자유 배치, 매크로)</string>
+    <string name="preferences_category_title_eden">Eden 패드</string>
+    <string name="preferences_eden_scale_title">패드 크기 (%)</string>
+    <string name="preferences_eden_opacity_title">패드 투명도 (%)</string>
+    <string name="preferences_eden_snap_to_grid_title">편집 중 격자에 맞추기</string>
+    <string name="preferences_eden_grid_size_title">격자 크기 (px)</string>
+    <string name="preferences_eden_dpad_slide_title">D-pad 위로 밀어서 입력</string>
+    <string name="preferences_eden_dpad_slide_summary">손가락을 떼지 않고 방향 전환</string>
+    <string name="preferences_eden_rel_stick_center_title">상대 스틱 중심</string>
+    <string name="preferences_eden_rel_stick_center_summary">손가락이 닿은 위치가 스틱의 중심이 됩니다</string>
+    <string name="preferences_eden_reset_layout_summary">모든 컨트롤을 기본 위치로 되돌립니다. 매크로는 유지됩니다.</string>
+
+    <string name="eden_settings">패드 설정</string>
+    <string name="eden_edit_layout">레이아웃 편집</string>
+    <string name="eden_buttons">버튼 표시/숨기기</string>
+    <string name="eden_size_opacity">크기와 투명도</string>
+    <string name="eden_macros">매크로</string>
+    <string name="eden_bindings">게임패드 버튼을 매크로에 연결</string>
+    <string name="eden_reset_layout">레이아웃 초기화</string>
+    <string name="eden_reset_layout_confirm">모든 컨트롤을 기본 위치로 되돌릴까요? 매크로는 유지됩니다.</string>
+    <string name="eden_done">완료</string>
+    <string name="eden_edit_hint">드래그하여 이동 · 탭하여 크기 조절</string>
+    <string name="eden_size">컨트롤 크기</string>
+    <string name="eden_save">저장</string>
+    <string name="eden_touchpad">터치패드</string>
+    <string name="eden_left_stick">왼쪽 스틱</string>
+    <string name="eden_right_stick">오른쪽 스틱</string>
+
+    <string name="eden_macro_title">매크로 %1$s</string>
+    <string name="eden_macro_empty">비어 있음</string>
+    <string name="eden_macro_summary">%1$d단계, %2$d ms</string>
+    <string name="eden_macro_repeat">누르는 동안 반복</string>
+    <string name="eden_macro_record">녹화</string>
+    <string name="eden_macro_append">이어서 녹화</string>
+    <string name="eden_macro_add_step">+ 단계</string>
+    <string name="eden_macro_test">테스트</string>
+    <string name="eden_macro_clear">지우기</string>
+    <string name="eden_macro_stop">중지</string>
+    <string name="eden_macro_recording_status">녹화 중 %1$s · %2$d단계</string>
+    <string name="eden_macro_step_format">%1$d. %2$s · 대기 %3$d ms · 누름 %4$d ms</string>
+    <string name="eden_macro_step_title">%1$d단계</string>
+    <string name="eden_macro_delay">이전 대기 시간 (ms)</string>
+    <string name="eden_macro_hold">누르는 시간 (ms)</string>
+    <string name="eden_macro_delete_step">삭제</string>
+    <string name="eden_binding_none">없음</string>
+</resources>

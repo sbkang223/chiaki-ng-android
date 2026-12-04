@@ -32,6 +32,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.motionEnabledKey -> preferences.motionEnabled
 		preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled
 		preferences.sleepOnExitKey -> preferences.sleepOnExit
+		preferences.idrOnFecFailureKey -> preferences.idrOnFecFailure
+		preferences.consoleKeyboardKey -> preferences.consoleKeyboard
 		preferences.pipEnabledKey -> preferences.pipEnabled
 		preferences.edenSnapToGridKey -> preferences.edenSnapToGrid
 		preferences.edenDpadSlideKey -> preferences.edenDpadSlide
@@ -67,6 +69,8 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 			preferences.motionEnabledKey -> preferences.motionEnabled = value
 			preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled = value
 			preferences.sleepOnExitKey -> preferences.sleepOnExit = value
+			preferences.idrOnFecFailureKey -> preferences.idrOnFecFailure = value
+			preferences.consoleKeyboardKey -> preferences.consoleKeyboard = value
 			preferences.pipEnabledKey -> preferences.pipEnabled = value
 			preferences.edenSnapToGridKey -> preferences.edenSnapToGrid = value
 			preferences.edenDpadSlideKey -> preferences.edenDpadSlide = value
@@ -81,8 +85,10 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.bitrateKey -> preferences.bitrate?.toString() ?: ""
 		preferences.codecKey -> preferences.codec.value
 		preferences.onScreenControlsStyleKey -> preferences.onScreenControlsStyle.value
+		preferences.languageKey -> preferences.language
 		preferences.backgroundGraceKey -> preferences.backgroundGraceSeconds.toString()
 		preferences.streamTimeoutKey -> preferences.streamTimeoutSeconds.toString()
+		preferences.packetLossMaxKey -> preferences.packetLossMaxPercent.toString()
 		else -> defValue
 	}
 
@@ -101,6 +107,13 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 				preferences.fps = fps
 			}
 			preferences.bitrateKey -> preferences.bitrate = value?.toIntOrNull()
+			preferences.languageKey ->
+			{
+				val language = Preferences.LANGUAGES.firstOrNull { it == value } ?: return
+				preferences.language = language
+				// recreates the visible activities in the new language
+				preferences.applyLanguage()
+			}
 			preferences.onScreenControlsStyleKey ->
 			{
 				val style = Preferences.onScreenControlsStyleAll.firstOrNull { it.value == value } ?: return
@@ -113,6 +126,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 			}
 			preferences.backgroundGraceKey -> preferences.backgroundGraceSeconds = value?.toIntOrNull() ?: return
 			preferences.streamTimeoutKey -> preferences.streamTimeoutSeconds = value?.toIntOrNull() ?: return
+			preferences.packetLossMaxKey -> preferences.packetLossMaxPercent = value?.toIntOrNull() ?: return
 		}
 	}
 }
@@ -141,6 +155,12 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		if(android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O
 			|| !context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE))
 			preferenceScreen.findPreference<Preference>(getString(R.string.preferences_pip_key))?.isVisible = false
+
+		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_language_key))?.let {
+			// language names are always shown in their own language
+			it.entryValues = Preferences.LANGUAGES.toTypedArray()
+			it.entries = arrayOf("English", "한국어")
+		}
 
 		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_resolution_key))?.let {
 			it.entryValues = Preferences.resolutionAll.map { res -> res.value }.toTypedArray()
@@ -203,6 +223,11 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		}
 		secondsList(R.string.preferences_background_grace_key, listOf(0, 10, 30, 60, 120), false)
 		secondsList(R.string.preferences_stream_timeout_key, listOf(3, 5, 10, 20, 0), true)
+		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_packet_loss_max_key))?.let {
+			val values = listOf(0, 2, 5, 10, 20)
+			it.entryValues = values.map { v -> v.toString() }.toTypedArray()
+			it.entries = values.map { v -> if(v == 0) getString(R.string.preferences_seconds_never) else "$v %" }.toTypedArray()
+		}
 
 		val registeredHostsPreference = preferenceScreen.findPreference<Preference>("registered_hosts")
 		viewModel.registeredHostsCount.observe(this, Observer {

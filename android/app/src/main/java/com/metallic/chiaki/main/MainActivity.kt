@@ -207,7 +207,10 @@ class MainActivity : AppCompatActivity()
 			fun connect() {
 				val connectInfo = ConnectInfo(host.isPS5, host.host, registeredHost.rpRegistKey, registeredHost.rpKey, Preferences(this).videoProfile,
 					(host as? PsnDisplayHost)?.let { PsnConnectInfo(it.duid) },
-					Preferences(this).streamTimeoutSeconds * 1000)
+					Preferences(this).streamTimeoutSeconds * 1000,
+					Preferences(this).packetLossMaxPercent / 100f,
+					Preferences(this).idrOnFecFailure,
+					Preferences(this).consoleKeyboard)
 				Intent(this, StreamActivity::class.java).let {
 					it.putExtra(StreamActivity.EXTRA_CONNECT_INFO, connectInfo)
 					startActivity(it)

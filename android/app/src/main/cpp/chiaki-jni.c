@@ -147,6 +147,9 @@ typedef struct android_chiaki_session_t
 	jmethodID java_session_event_quit_meth;
 	jmethodID java_session_event_rumble_meth;
 	jmethodID java_session_event_led_meth;
+	jmethodID java_session_event_haptic_intensity_meth;
+	jmethodID java_session_event_motion_reset_meth;
+	jmethodID java_session_event_keyboard_meth;
 	jfieldID java_controller_state_buttons;
 	jfieldID java_controller_state_l2_state;
 	jfieldID java_controller_state_r2_state;
@@ -226,6 +229,38 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 							  (jint)event->led_state[1],
 							  (jint)event->led_state[2]);
 			break;
+		case CHIAKI_EVENT_HAPTIC_INTENSITY:
+			E->CallVoidMethod(env, session->java_session,
+							  session->java_session_event_haptic_intensity_meth,
+							  (jint)event->intensity);
+			break;
+		case CHIAKI_EVENT_MOTION_RESET:
+			E->CallVoidMethod(env, session->java_session,
+							  session->java_session_event_motion_reset_meth);
+			break;
+		case CHIAKI_EVENT_KEYBOARD_OPEN:
+		case CHIAKI_EVENT_KEYBOARD_TEXT_CHANGE:
+		case CHIAKI_EVENT_KEYBOARD_REMOTE_CLOSE:
+		{
+			// 0 = open, 1 = text changed by the console, 2 = closed by the console.
+			// The text goes over as raw UTF-8 bytes: emoji are not valid modified UTF-8 for NewStringUTF.
+			jint kind = event->type == CHIAKI_EVENT_KEYBOARD_OPEN ? 0 : event->type == CHIAKI_EVENT_KEYBOARD_TEXT_CHANGE ? 1 : 2;
+			const char *text = event->keyboard.text_str;
+			jbyteArray bytes = NULL;
+			if(text)
+			{
+				size_t len = strlen(text);
+				bytes = E->NewByteArray(env, (jsize)len);
+				if(bytes)
+					E->SetByteArrayRegion(env, bytes, 0, (jsize)len, (const jbyte *)text);
+			}
+			E->CallVoidMethod(env, session->java_session,
+							  session->java_session_event_keyboard_meth,
+							  kind, bytes);
+			if(bytes)
+				E->DeleteLocalRef(env, bytes);
+			break;
+		}
 		default:
 			break;
 	}
@@ -321,8 +356,9 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 
 	// Stability / quality defaults: without packet_loss_max the console is never told about loss
 	// and never lowers its bitrate.
-	connect_info.packet_loss_max = 0.05;
-	connect_info.enable_idr_on_fec_failure = true;
+	connect_info.packet_loss_max = (double)E->GetFloatField(env, connect_info_obj, E->GetFieldID(env, connect_info_class, "packetLossMax", "F"));
+	connect_info.enable_idr_on_fec_failure = E->GetBooleanField(env, connect_info_obj, E->GetFieldID(env, connect_info_class, "idrOnFecFailure", "Z"));
+	connect_info.enable_keyboard = E->GetBooleanField(env, connect_info_obj, E->GetFieldID(env, connect_info_class, "enableKeyboard", "Z"));
 	connect_info.stream_recv_timeout_ms = (uint32_t)E->GetIntField(env, connect_info_obj, E->GetFieldID(env, connect_info_class, "streamTimeoutMs", "I"));
 	connect_info.disconnect_resend_count = 2;
 
@@ -376,6 +412,9 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	session->java_session_event_quit_meth = E->GetMethodID(env, session->java_session_class, "eventQuit", "(ILjava/lang/String;)V");
 	session->java_session_event_rumble_meth = E->GetMethodID(env, session->java_session_class, "eventRumble", "(II)V");
 	session->java_session_event_led_meth = E->GetMethodID(env, session->java_session_class, "eventLed", "(III)V");
+	session->java_session_event_haptic_intensity_meth = E->GetMethodID(env, session->java_session_class, "eventHapticIntensity", "(I)V");
+	session->java_session_event_motion_reset_meth = E->GetMethodID(env, session->java_session_class, "eventMotionReset", "()V");
+	session->java_session_event_keyboard_meth = E->GetMethodID(env, session->java_session_class, "eventKeyboard", "(I[B)V");
 
 	jclass controller_state_class = E->FindClass(env, BASE_PACKAGE"/ControllerState");
 	session->java_controller_state_buttons = E->GetFieldID(env, controller_state_class, "buttons", "I");
@@ -701,6 +740,32 @@ JNIEXPORT void JNICALL JNI_FCN(sessionSetLoginPin)(JNIEnv *env, jobject obj, jlo
 	const char *pin = E->GetStringUTFChars(env, pin_java, NULL);
 	chiaki_session_set_login_pin(&session->session, (const uint8_t *)pin, strlen(pin));
 	E->ReleaseStringUTFChars(env, pin_java, pin);
+}
+
+JNIEXPORT jint JNICALL JNI_FCN(sessionKeyboardSetText)(JNIEnv *env, jobject obj, jlong ptr, jbyteArray text_java)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	jsize len = E->GetArrayLength(env, text_java);
+	char *text = malloc((size_t)len + 1);
+	if(!text)
+		return CHIAKI_ERR_MEMORY;
+	E->GetByteArrayRegion(env, text_java, 0, len, (jbyte *)text);
+	text[len] = '\0';
+	ChiakiErrorCode err = chiaki_session_keyboard_set_text(&session->session, text);
+	free(text);
+	return err;
+}
+
+JNIEXPORT jint JNICALL JNI_FCN(sessionKeyboardAccept)(JNIEnv *env, jobject obj, jlong ptr)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	return chiaki_session_keyboard_accept(&session->session);
+}
+
+JNIEXPORT jint JNICALL JNI_FCN(sessionKeyboardReject)(JNIEnv *env, jobject obj, jlong ptr)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	return chiaki_session_keyboard_reject(&session->session);
 }
 
 typedef struct android_discovery_service_t
