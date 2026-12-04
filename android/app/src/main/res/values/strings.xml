@@ -77,6 +77,11 @@
     <string name="preferences_import_settings_title">Import Settings</string>
     <string name="preferences_import_settings_summary">Import Settings from JSON</string>
     <string name="preferences_registered_hosts_summary">Currently registered: %d</string>
+    <string name="preferences_video_alignment_title">Video position</string>
+    <string name="preferences_video_alignment_top">Top</string>
+    <string name="preferences_video_alignment_center">Center</string>
+    <string name="preferences_video_alignment_bottom">Bottom</string>
+    <string name="preferences_video_alignment_key" translatable="false">video_alignment</string>
     <string name="preferences_resolution_title">Resolution</string>
     <string name="preferences_fps_title">FPS</string>
     <string name="preferences_bitrate_title">Bitrate</string>

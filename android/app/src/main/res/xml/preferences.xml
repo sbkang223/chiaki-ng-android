@@ -133,6 +133,13 @@
         app:iconSpaceReserved="false"
         app:title="@string/preferences_category_title_stream">
         <ListPreference
+            app:key="@string/preferences_video_alignment_key"
+            app:title="@string/preferences_video_alignment_title"
+            app:summary="%s"
+            app:defaultValue="center"
+            app:icon="@drawable/ic_resolution"/>
+
+        <ListPreference
             app:key="@string/preferences_resolution_key"
             app:title="@string/preferences_resolution_title"
             app:summary="%s"

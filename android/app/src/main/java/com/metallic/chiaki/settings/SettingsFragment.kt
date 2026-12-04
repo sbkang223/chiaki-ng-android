@@ -85,6 +85,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.bitrateKey -> preferences.bitrate?.toString() ?: ""
 		preferences.codecKey -> preferences.codec.value
 		preferences.onScreenControlsStyleKey -> preferences.onScreenControlsStyle.value
+		preferences.videoAlignmentKey -> preferences.videoAlignment.value
 		preferences.languageKey -> preferences.language
 		preferences.backgroundGraceKey -> preferences.backgroundGraceSeconds.toString()
 		preferences.streamTimeoutKey -> preferences.streamTimeoutSeconds.toString()
@@ -114,6 +115,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 				// recreates the visible activities in the new language
 				preferences.applyLanguage()
 			}
+			preferences.videoAlignmentKey -> preferences.videoAlignment = Preferences.VideoAlignment.values().firstOrNull { it.value == value } ?: return
 			preferences.onScreenControlsStyleKey ->
 			{
 				val style = Preferences.onScreenControlsStyleAll.firstOrNull { it.value == value } ?: return
@@ -187,6 +189,11 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		viewModel.bitrateAuto.observe(this, Observer {
 			bitratePreference?.summaryProvider = bitrateSummaryProvider
 		})
+
+		preferenceScreen.findPreference<ListPreference>(getString(R.string.preferences_video_alignment_key))?.let {
+			it.entryValues = Preferences.VideoAlignment.values().map { a -> a.value }.toTypedArray()
+			it.entries = Preferences.VideoAlignment.values().map { a -> getString(a.title) }.toTypedArray()
+		}
 
 		val edenCategory = preferenceScreen.findPreference<PreferenceCategory>("category_eden")
 		edenCategory?.isVisible = preferences.onScreenControlsStyle == Preferences.OnScreenControlsStyle.EDEN

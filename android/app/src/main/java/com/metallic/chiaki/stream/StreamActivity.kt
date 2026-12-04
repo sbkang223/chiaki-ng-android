@@ -604,6 +604,14 @@ class StreamActivity : AppCompatActivity()
 	private fun adjustSurfaceViewAspect()
 	{
 		val videoProfile = viewModel.session.connectInfo.videoProfile
+		(binding.aspectRatioLayout.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
+			val gravity = Preferences(this).videoAlignment.gravity
+			if(it.gravity != gravity)
+			{
+				it.gravity = gravity
+				binding.aspectRatioLayout.layoutParams = it
+			}
+		}
 		binding.aspectRatioLayout.aspectRatio = videoProfile.width.toFloat() / videoProfile.height.toFloat()
 		binding.aspectRatioLayout.mode = TransformMode.fromButton(binding.displayModeToggle.checkedButtonId)
 	}

@@ -48,6 +48,13 @@ class Preferences(context: Context)
 		EDEN("eden", R.string.preferences_on_screen_controls_style_eden)
 	}
 
+	enum class VideoAlignment(val value: String, @StringRes val title: Int, val gravity: Int)
+	{
+		TOP("top", R.string.preferences_video_alignment_top, android.view.Gravity.CENTER_HORIZONTAL or android.view.Gravity.TOP),
+		CENTER("center", R.string.preferences_video_alignment_center, android.view.Gravity.CENTER),
+		BOTTOM("bottom", R.string.preferences_video_alignment_bottom, android.view.Gravity.CENTER_HORIZONTAL or android.view.Gravity.BOTTOM)
+	}
+
 	companion object
 	{
 		val LANGUAGES = listOf("en", "ko")
@@ -135,6 +142,11 @@ class Preferences(context: Context)
 	var buttonHapticEnabled
 		get() = sharedPreferences.getBoolean(buttonHapticEnabledKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(buttonHapticEnabledKey, value).apply() }
+
+	val videoAlignmentKey get() = resources.getString(R.string.preferences_video_alignment_key)
+	var videoAlignment
+		get() = VideoAlignment.values().firstOrNull { it.value == sharedPreferences.getString(videoAlignmentKey, VideoAlignment.CENTER.value) } ?: VideoAlignment.CENTER
+		set(value) { sharedPreferences.edit().putString(videoAlignmentKey, value.value).apply() }
 
 	val onScreenControlsStyleKey get() = resources.getString(R.string.preferences_on_screen_controls_style_key)
 	var onScreenControlsStyle

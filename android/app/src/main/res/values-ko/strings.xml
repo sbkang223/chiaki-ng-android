@@ -70,6 +70,10 @@
     <string name="preferences_import_settings_title">설정 가져오기</string>
     <string name="preferences_import_settings_summary">JSON에서 설정 가져오기</string>
     <string name="preferences_registered_hosts_summary">현재 등록됨: %d</string>
+    <string name="preferences_video_alignment_title">영상 위치</string>
+    <string name="preferences_video_alignment_top">상단</string>
+    <string name="preferences_video_alignment_center">중앙</string>
+    <string name="preferences_video_alignment_bottom">하단</string>
     <string name="preferences_resolution_title">해상도</string>
     <string name="preferences_bitrate_title">비트레이트</string>
     <string name="preferences_codec_title">코덱</string>
