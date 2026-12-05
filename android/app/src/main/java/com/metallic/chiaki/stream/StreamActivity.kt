@@ -12,6 +12,7 @@ import android.graphics.Rect
 import android.util.Rational
 import android.graphics.Matrix
 import android.os.*
+import com.metallic.chiaki.discovery.DiscoveryManager
 import android.view.*
 import android.widget.EditText
 import android.widget.Toast
@@ -59,6 +60,8 @@ class StreamActivity : AppCompatActivity()
 	{
 		const val EXTRA_CONNECT_INFO = "connect_info"
 		private const val HIDE_UI_TIMEOUT_MS = 2000L
+		/** Time a console from rest mode needs before it accepts a connection. */
+		private const val WAKEUP_RECONNECT_DELAY_MS = 12_000L
 	}
 
 	private lateinit var viewModel: StreamViewModel
@@ -411,9 +414,27 @@ class StreamActivity : AppCompatActivity()
 	override fun onDestroy()
 	{
 		super.onDestroy()
+		wakeupHandler.removeCallbacks(wakeupReconnectRunnable)
 		controlsJobs.values.forEach { it.cancel() }
 		controlsJobs.clear()
 		controlsStates.clear()
+	}
+
+	private val wakeupHandler = Handler(Looper.getMainLooper())
+	private val wakeupReconnectRunnable = Runnable { reconnect() }
+
+	/** Wakes the console like the "Wakeup" entry of the console list, gives it time to boot, then connects again. */
+	private fun wakeupAndReconnect()
+	{
+		val info = viewModel.session.connectInfo
+		dialogContents = null
+		binding.progressBar.visibility = View.VISIBLE
+		Toast.makeText(this, R.string.wakeup_waiting, Toast.LENGTH_LONG).show()
+		Thread {
+			DiscoveryManager.wakeupDirect(info.host, info.registKey, info.ps5)
+		}.also { it.isDaemon = true }.start()
+		wakeupHandler.removeCallbacks(wakeupReconnectRunnable)
+		wakeupHandler.postDelayed(wakeupReconnectRunnable, WAKEUP_RECONNECT_DELAY_MS)
 	}
 
 	private fun reconnect()
@@ -498,6 +519,14 @@ class StreamActivity : AppCompatActivity()
 							.setPositiveButton(R.string.action_reconnect) { _, _ ->
 								dialog = null
 								reconnect()
+							}
+							.apply {
+								// Waking needs an address to send to: consoles reached through PSN have none
+								if(viewModel.session.connectInfo.host.isNotBlank())
+									setNeutralButton(R.string.action_wakeup_and_reconnect) { _, _ ->
+										dialog = null
+										wakeupAndReconnect()
+									}
 							}
 							.setOnCancelListener {
 								dialog = null

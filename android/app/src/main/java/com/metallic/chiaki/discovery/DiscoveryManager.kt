@@ -30,6 +30,23 @@ class DiscoveryManager
 		const val DROP_PINGS: ULong = 3U
 		const val PING_MS: ULong = 500U
 		const val PORT = 987
+
+		/** Sends a wakeup packet without a running discovery service. Blocks while resolving [host]: not for the main thread. */
+		fun wakeupDirect(host: String, registKey: ByteArray, ps5: Boolean)
+		{
+			val credential = parseCredential(registKey) ?: return
+			DiscoveryService.wakeup(null, host, credential, ps5)
+		}
+
+		private fun parseCredential(registKey: ByteArray): ULong?
+		{
+			val end = registKey.indexOfFirst { it == 0.toByte() }
+			val registKeyString = registKey.copyOfRange(0, if(end >= 0) end else registKey.size).toString(StandardCharsets.UTF_8)
+			return try { registKeyString.toULong(16) } catch(e: NumberFormatException) {
+				Log.e("DiscoveryManager", "Failed to convert registKey to int", e)
+				null
+			}
+		}
 	}
 
 	private var discoveryService: DiscoveryService? = null

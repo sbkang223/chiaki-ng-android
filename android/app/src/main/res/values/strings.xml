@@ -9,6 +9,7 @@
     <string name="alert_message_login_pin_request_incorrect">Entered PIN was incorrect!\nLogin PIN:</string>
     <string name="stream_reconnecting">Connection lost, reconnecting (attempt %1$d)…</string>
     <string name="action_reconnect">Reconnect</string>
+    <string name="action_wakeup_and_reconnect">Wake up &amp; reconnect</string>
     <string name="action_wakeup">Wakeup</string>
     <string name="action_wakeup_and_connect">Wake up &amp; connect</string>
     <string name="wakeup_waiting">Waking up the console, connecting once it is ready…</string>

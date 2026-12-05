@@ -7,6 +7,7 @@
     <string name="alert_message_login_pin_request_incorrect">입력한 PIN이 올바르지 않습니다!\n로그인 PIN:</string>
     <string name="stream_reconnecting">연결이 끊어졌습니다. 다시 연결하는 중 (%1$d번째 시도)…</string>
     <string name="action_reconnect">다시 연결</string>
+    <string name="action_wakeup_and_reconnect">깨우고 다시 연결</string>
     <string name="action_wakeup">깨우기</string>
     <string name="action_wakeup_and_connect">깨우고 연결</string>
     <string name="wakeup_waiting">콘솔을 깨우는 중입니다. 준비되면 연결합니다…</string>
