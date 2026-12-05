@@ -95,7 +95,7 @@
         <SwitchPreferenceCompat
             app:key="@string/preferences_eden_snap_to_grid_key"
             app:title="@string/preferences_eden_snap_to_grid_title"
-            app:defaultValue="false"
+            app:defaultValue="true"
             app:iconSpaceReserved="false" />
 
         <SeekBarPreference

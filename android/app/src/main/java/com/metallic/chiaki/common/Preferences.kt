@@ -165,7 +165,7 @@ class Preferences(context: Context)
 
 	val edenSnapToGridKey get() = resources.getString(R.string.preferences_eden_snap_to_grid_key)
 	var edenSnapToGrid
-		get() = sharedPreferences.getBoolean(edenSnapToGridKey, false)
+		get() = sharedPreferences.getBoolean(edenSnapToGridKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(edenSnapToGridKey, value).apply() }
 
 	val edenGridSizeKey get() = resources.getString(R.string.preferences_eden_grid_size_key)

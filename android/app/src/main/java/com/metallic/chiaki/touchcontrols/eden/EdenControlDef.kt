@@ -188,7 +188,7 @@ class EdenOverlayConfig
 	var scalePercent = 100
 	/** Percentage, 0..100. */
 	var opacityPercent = 70
-	var snapToGrid = false
+	var snapToGrid = true
 	var gridSize = 32
 	var dpadSlide = true
 	var relativeStickCenter = true
