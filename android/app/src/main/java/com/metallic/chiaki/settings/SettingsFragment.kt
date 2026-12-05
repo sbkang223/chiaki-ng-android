@@ -31,6 +31,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 		preferences.rumbleEnabledKey -> preferences.rumbleEnabled
 		preferences.motionEnabledKey -> preferences.motionEnabled
 		preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled
+		preferences.hideControlsWithGamepadKey -> preferences.hideControlsWithGamepad
 		preferences.sleepOnExitKey -> preferences.sleepOnExit
 		preferences.idrOnFecFailureKey -> preferences.idrOnFecFailure
 		preferences.consoleKeyboardKey -> preferences.consoleKeyboard
@@ -68,6 +69,7 @@ class DataStore(val preferences: Preferences): PreferenceDataStore()
 			preferences.rumbleEnabledKey -> preferences.rumbleEnabled = value
 			preferences.motionEnabledKey -> preferences.motionEnabled = value
 			preferences.buttonHapticEnabledKey -> preferences.buttonHapticEnabled = value
+			preferences.hideControlsWithGamepadKey -> preferences.hideControlsWithGamepad = value
 			preferences.sleepOnExitKey -> preferences.sleepOnExit = value
 			preferences.idrOnFecFailureKey -> preferences.idrOnFecFailure = value
 			preferences.consoleKeyboardKey -> preferences.consoleKeyboard = value

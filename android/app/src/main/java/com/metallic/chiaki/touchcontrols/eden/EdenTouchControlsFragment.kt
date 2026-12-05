@@ -116,6 +116,11 @@ class EdenTouchControlsFragment : TouchControlsFragment()
 		input = ViewModelProvider(requireActivity())[StreamViewModel::class.java].input.also { it.macroTrigger = macros }
 	}
 
+	override fun releaseAllInput()
+	{
+		padView?.releaseAllInput()
+	}
+
 	private fun toggleEdit(view: EdenOscView)
 	{
 		view.setEditing(!view.editing)

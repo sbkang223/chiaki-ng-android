@@ -193,6 +193,9 @@
     <string name="update_download_failed">Update failed: %1$s</string>
     <string name="update_install_failed">Installing the update failed: %1$s</string>
     <string name="preferences_motion_enabled_key">motion_enabled</string>
+    <string name="preferences_hide_controls_with_gamepad_key" translatable="false">hide_controls_with_gamepad</string>
+    <string name="preferences_hide_controls_with_gamepad_title">Hide when a gamepad is connected</string>
+    <string name="preferences_hide_controls_with_gamepad_summary">Hides the on-screen pad while a physical gamepad is connected and shows it again when it is disconnected</string>
     <string name="preferences_button_haptic_enabled_key">button_haptic_enabled</string>
     <string name="preferences_log_verbose_key">log_verbose</string>
     <string name="preferences_import_settings_key">import_settings</string>

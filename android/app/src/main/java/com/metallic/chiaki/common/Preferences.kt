@@ -138,6 +138,11 @@ class Preferences(context: Context)
 		get() = sharedPreferences.getBoolean(motionEnabledKey, true)
 		set(value) { sharedPreferences.edit().putBoolean(motionEnabledKey, value).apply() }
 
+	val hideControlsWithGamepadKey get() = resources.getString(R.string.preferences_hide_controls_with_gamepad_key)
+	var hideControlsWithGamepad
+		get() = sharedPreferences.getBoolean(hideControlsWithGamepadKey, true)
+		set(value) { sharedPreferences.edit().putBoolean(hideControlsWithGamepadKey, value).apply() }
+
 	val buttonHapticEnabledKey get() = resources.getString(R.string.preferences_button_haptic_enabled_key)
 	var buttonHapticEnabled
 		get() = sharedPreferences.getBoolean(buttonHapticEnabledKey, true)

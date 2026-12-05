@@ -56,6 +56,13 @@
             app:icon="@drawable/ic_motion" />
 
         <SwitchPreferenceCompat
+            app:key="@string/preferences_hide_controls_with_gamepad_key"
+            app:title="@string/preferences_hide_controls_with_gamepad_title"
+            app:summary="@string/preferences_hide_controls_with_gamepad_summary"
+            app:defaultValue="true"
+            app:icon="@drawable/ic_gamepad" />
+
+        <SwitchPreferenceCompat
             app:key="@string/preferences_button_haptic_enabled_key"
             app:title="@string/preferences_button_haptic_enabled_title"
             app:summary="@string/preferences_button_haptic_enabled_summary"

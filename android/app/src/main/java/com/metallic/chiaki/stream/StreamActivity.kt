@@ -43,6 +43,7 @@ import com.metallic.chiaki.touchcontrols.TouchControlsFragment
 import com.metallic.chiaki.touchcontrols.TouchpadOnlyFragment
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.onEach
 import android.text.Editable
 import android.text.TextWatcher
@@ -69,6 +70,11 @@ class StreamActivity : AppCompatActivity()
 	private lateinit var insetsController: WindowInsetsControllerCompat
 
 	private val uiVisibilityHandler = Handler(Looper.getMainLooper())
+
+	private lateinit var gamepadMonitor: PhysicalGamepadMonitor
+	private var inPictureInPicture = false
+	/** Set when the user flips the on-screen controls switch while a gamepad hides them; cleared when a gamepad comes or goes. */
+	private var controlsOverride: Boolean? = null
 
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
@@ -127,6 +133,8 @@ class StreamActivity : AppCompatActivity()
 				binding.touchpadOnlySwitch.isChecked = false
 		})
 		binding.onScreenControlsSwitch.setOnCheckedChangeListener { _, isChecked ->
+			controlsOverride = isChecked
+			updateControlsVisibility()
 			viewModel.setOnScreenControlsEnabled(isChecked)
 			showOverlay()
 		}
@@ -140,6 +148,14 @@ class StreamActivity : AppCompatActivity()
 		binding.touchpadOnlySwitch.setOnCheckedChangeListener { _, isChecked ->
 			viewModel.setTouchpadOnlyEnabled(isChecked)
 			showOverlay()
+		}
+
+		gamepadMonitor = PhysicalGamepadMonitor(this)
+		lifecycleScope.launch {
+			gamepadMonitor.present.collect {
+				controlsOverride = null
+				updateControlsVisibility()
+			}
 		}
 
 		binding.homeButton.setOnClickListener {
@@ -295,8 +311,8 @@ class StreamActivity : AppCompatActivity()
 	override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration)
 	{
 		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-		val controlsVisibility = if(isInPictureInPictureMode) View.GONE else View.VISIBLE
-		binding.controlsFragment.visibility = controlsVisibility
+		inPictureInPicture = isInPictureInPictureMode
+		updateControlsVisibility()
 		// The touchpad-only layer is full screen and sits above the pad: it may only come back when the
 		// touchpad-only mode is on, otherwise it swallows every touch meant for the buttons.
 		val touchpadOnlyOn = viewModel.touchpadOnlyEnabled.value == true
@@ -402,9 +418,16 @@ class StreamActivity : AppCompatActivity()
 			exitStream()
 	}
 
+	override fun onStart()
+	{
+		super.onStart()
+		gamepadMonitor.start()
+	}
+
 	override fun onStop()
 	{
 		super.onStop()
+		gamepadMonitor.stop()
 		if(isFinishing)
 			viewModel.session.shutdown()
 		else
@@ -424,6 +447,19 @@ class StreamActivity : AppCompatActivity()
 	private val wakeupReconnectRunnable = Runnable { reconnect() }
 
 	/** Wakes the console like the "Wakeup" entry of the console list, gives it time to boot, then connects again. */
+	/** The pad is hidden in picture-in-picture, and while a physical gamepad is connected unless the user asked for it. */
+	private fun updateControlsVisibility()
+	{
+		val hiddenByGamepad = Preferences(this).hideControlsWithGamepad && gamepadMonitor.present.value && controlsOverride != true
+		val hide = inPictureInPicture || hiddenByGamepad
+		binding.controlsFragment.visibility = if(hide) View.GONE else View.VISIBLE
+		if(hide)
+		{
+			// Whatever was held on the hidden pad must not stay pressed on the console
+			supportFragmentManager.fragments.filterIsInstance<TouchControlsFragment>().forEach { it.releaseAllInput() }
+		}
+	}
+
 	private fun wakeupAndReconnect()
 	{
 		val info = viewModel.session.connectInfo

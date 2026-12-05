@@ -27,6 +27,12 @@ abstract class TouchControlsFragment : Fragment()
 				_ownControllerStateFlow.value = ownControllerState
 		}
 
+	/** Lets go of everything that is held, e.g. when the pad gets hidden. */
+	open fun releaseAllInput()
+	{
+		ownControllerState = ControllerState()
+	}
+
 	protected val _ownControllerStateFlow = MutableStateFlow(ControllerState())
 
 	// Proxy to delay attaching to the touchpadView until it's available.
